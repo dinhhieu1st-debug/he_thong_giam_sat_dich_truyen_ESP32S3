@@ -1,0 +1,4 @@
+{
+  "platformio-ide.activateOnlyOnPlatformIOProject": true,
+  "C_Cpp.default.configurationProvider": "platformio.platformio-ide"
+}
