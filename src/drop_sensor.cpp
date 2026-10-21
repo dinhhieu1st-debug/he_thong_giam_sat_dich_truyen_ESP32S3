@@ -20,6 +20,41 @@ void DropSensor::begin() {
   attachInterrupt(digitalPinToInterrupt(Config::DROP_PIN), edgeIsr, CHANGE);
 }
 
+void DropSensor::beginSimulation() {
+  idleHigh=true;
+  isCalibrated=true;
+  calibrationStart=millis();
+  highs=lows=0;
+}
+
+void DropSensor::acceptPulse(uint32_t width, uint32_t nowMs) {
+  transitions+=2;
+  lastRawWidthUs=width;
+  if (width < Config::DROP_MIN_PULSE_US || width > Config::DROP_MAX_PULSE_US) {
+    rejectedPulses++;
+    return;
+  }
+  portENTER_CRITICAL(&mux);
+  uint32_t gap=nowMs-lastDrop;
+  if (!lastDrop || gap>=minDropGapMs) {
+    drops++;
+    lastAcceptedWidthUs=width;
+    if (lastDrop) {
+      lastInterval=gap;
+      intervals[intervalHead]=gap;
+      intervalHead=(intervalHead+1)%20;
+      if (intervalCountValue<20) intervalCountValue++;
+    }
+    lastDrop=nowMs;
+  } else rejectedPulses++;
+  portEXIT_CRITICAL(&mux);
+}
+
+void DropSensor::injectPulse(uint32_t widthUs, uint32_t atMs) {
+  if (!isCalibrated || (int32_t)(atMs-blankUntilMs)<0) return;
+  acceptPulse(widthUs,atMs);
+}
+
 void DropSensor::poll() {
   uint32_t now = millis();
   if ((int32_t)(now - blankUntilMs) < 0) { pulseActive=false; return; }

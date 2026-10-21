@@ -8,6 +8,9 @@ public sealed class BedState
     public required string BedId { get; init; }
     public required string Room { get; set; }
     public BedStatus Status { get; set; } = BedStatus.Offline;
+    /// <summary>In-memory status immediately before a telemetry timeout. Used
+    /// to avoid re-raising the same incident after a brief reconnect.</summary>
+    public BedStatus? StatusBeforeOffline { get; set; }
     public int? Spo2 { get; set; }
     public int? HeartRate { get; set; }
     public int? DripRate { get; set; }

@@ -15,6 +15,10 @@ public static class BedDataParser
     {
         using var document = JsonDocument.Parse(json);
         var root = document.RootElement;
+        if (root.ValueKind != JsonValueKind.Object)
+        {
+            throw new JsonException("Telemetry root must be a JSON object.");
+        }
 
         var bedId = ReadString(root, "maGiuong", "bedId", "bed_id", "bed", "giuong") ?? "Bed-01";
         var room = ReadString(root, "phong", "room") ?? "Unknown room";

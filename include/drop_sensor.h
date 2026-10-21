@@ -4,6 +4,8 @@
 class DropSensor {
  public:
   void begin();
+  void beginSimulation();
+  void injectPulse(uint32_t widthUs, uint32_t atMs);
   void poll();
   void reset();
   void blankUntil(uint32_t timeMs);
@@ -19,6 +21,7 @@ class DropSensor {
   float medianIntervalMs() const;
   bool calibrated() const;
  private:
+  static void acceptPulse(uint32_t widthUs, uint32_t atMs);
   static void IRAM_ATTR edgeIsr();
 };
 extern DropSensor dropSensor;

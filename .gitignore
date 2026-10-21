@@ -1,6 +1,7 @@
 include/wifi_config.h
 .codex/
 .pio/
+.deploy/
 .vscode/.browse.c_cpp.db*
 **/bin/
 **/obj/

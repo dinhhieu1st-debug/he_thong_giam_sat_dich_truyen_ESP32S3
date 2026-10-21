@@ -67,8 +67,28 @@ void communicationTask(void *) {
     vTaskDelay(pdMS_TO_TICKS(10));
   }
 }
+
+void processSerialTestCommand(){
+#ifdef SMART_IV_SIMULATION
+  static String line;
+  while(Serial.available()){
+    char c=(char)Serial.read();
+    if(c=='\n'){
+      line.trim();
+      if(line.startsWith("SIM ")){
+        bool ok=sensors.setSimulationScenario(line.substring(4).c_str());
+        Serial.printf("[SIM] command %s; active=%s\n",ok?"OK":"INVALID",sensors.simulationScenario());
+      }else if(line=="SIM?")Serial.printf("[SIM] active=%s\n",sensors.simulationScenario());
+      else if(line=="START")controlCommands.enqueue(ControlCommandType::SetMonitoring,1);
+      else if(line=="STOP")controlCommands.enqueue(ControlCommandType::SetMonitoring,0);
+      else if(line.startsWith("TARGET "))controlCommands.enqueue(ControlCommandType::SetTargetDrops,line.substring(7).toInt());
+      line="";
+    }else if(c!='\r'&&line.length()<64)line+=c;
+  }
+#endif
+}
 }
 
 void setup(){Serial.begin(115200);delay(500);state.operatingMode=OperatingMode::BOOT;releaseI2cBus();Wire.begin(Config::SDA_PIN,Config::SCL_PIN);Wire.setClock(Config::I2C_CLOCK_HZ);Wire.setTimeOut(150);logI2cElectricalState();oled.begin();sensors.begin();if(state.vitalsSensorConnected)delay(4000);controlCommands.begin();alertEngine.begin();communication.begin();xTaskCreatePinnedToCore(communicationTask,"communication",6144,nullptr,1,nullptr,0);enableLoopWDT();state.operatingMode=OperatingMode::SELF_TEST;Serial.printf("Smart IV ESP32-S3 ready; reset_reason=%d (real sensors, no fake data).\n",(int)esp_reset_reason());}
-void loop(){controlCommands.process();sensors.update();alertEngine.update();oled.update();delay(1);}
+void loop(){processSerialTestCommand();controlCommands.process();sensors.update();alertEngine.update();oled.update();delay(1);}
 
