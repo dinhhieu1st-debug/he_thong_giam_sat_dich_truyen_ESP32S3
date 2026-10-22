@@ -5,10 +5,12 @@
 #include <Wire.h>
 #include <DFRobot_BloodOxygen_S.h>
 #include <HX711.h>
+#include <Preferences.h>
 
 namespace {
 DFRobot_BloodOxygen_S_I2C max30102(&Wire, Config::MAX30102_ADDRESS);
 HX711 scale;
+Preferences scalePrefs;
 bool maxReady=false, scaleReady=false, scaleTared=false;
 uint32_t lastSample;
 int16_t hr[Config::FILTER_SAMPLES], oxygen[Config::FILTER_SAMPLES];
@@ -108,7 +110,15 @@ void SensorManager::begin() {
   scale.begin(Config::HX711_DOUT_PIN,Config::HX711_SCK_PIN,false,false);
   scale.set_scale(Config::HX711_SCALE);
   scaleReady=scale.wait_ready_timeout(20);
-  if(scaleReady){startupTare=true;tareReadyAt=millis()+10000;state.tareInProgress=true;state.tareSecondsRemaining=10;}
+  scalePrefs.begin("smart-iv-scale",false);
+  if(scaleReady&&scalePrefs.getBool("tareValid",false)){
+    scale.set_offset(scalePrefs.getLong("tareOffset",0));
+    scaleTared=true;
+    Serial.printf("[SCALE] restored tare offset=%ld\n",(long)scale.get_offset());
+  }else if(scaleReady){
+    startupTare=true;tareReadyAt=millis()+10000;state.tareInProgress=true;state.tareSecondsRemaining=10;
+    Serial.println("[SCALE] no saved tare; remove load for first calibration");
+  }
   dropSensor.begin();
   state.vitalsSensorConnected=maxReady;
 }
@@ -182,7 +192,7 @@ void SensorManager::update() {
   if(!scaleReady&&now-lastScaleProbe>=2000){lastScaleProbe=now;if(scale.wait_ready_timeout(10)){scaleReady=true;startupTare=true;tareReadyAt=max<uint32_t>(now+1500,10000);state.tareInProgress=true;}}
   if(state.tareInProgress){
     if((int32_t)(tareReadyAt-now)>0){state.tareSecondsRemaining=(uint8_t)((tareReadyAt-now+999)/1000);}
-    else if(now-lastTareSample>=110&&scale.wait_ready_timeout(10)){lastTareSample=now;tareAccum+=(int32_t)scale.read();if(++tareSamples>=10){scale.set_offset((int32_t)(tareAccum/tareSamples));scaleReady=scaleTared=true;state.tareInProgress=false;state.tareSecondsRemaining=0;state.tareJustCompleted=true;state.tareEventCount++;startupTare=false;}}
+    else if(now-lastTareSample>=110&&scale.wait_ready_timeout(10)){lastTareSample=now;tareAccum+=(int32_t)scale.read();if(++tareSamples>=10){scale.set_offset((int32_t)(tareAccum/tareSamples));scalePrefs.putLong("tareOffset",scale.get_offset());scalePrefs.putBool("tareValid",true);scaleReady=scaleTared=true;state.tareInProgress=false;state.tareSecondsRemaining=0;state.tareJustCompleted=true;state.tareEventCount++;startupTare=false;Serial.printf("[SCALE] tare saved offset=%ld\n",(long)scale.get_offset());}}
   }else if(scaleTared&&scale.wait_ready_timeout(10)){
     // Match the reference firmware: (raw - tare offset) / calibrated factor.
     // The reference exposes only non-negative bag weight, so tiny negative

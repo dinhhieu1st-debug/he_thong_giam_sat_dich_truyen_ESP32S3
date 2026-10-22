@@ -115,10 +115,12 @@ float DropSensor::medianIntervalMs() const {
   uint32_t a[9];
   for (uint8_t i=0;i<n;i++) a[i]=snapshot[(head+20-1-i)%20];
   for(uint8_t i=1;i<n;i++){uint32_t v=a[i];int j=i-1;while(j>=0&&a[j]>v){a[j+1]=a[j];j--;}a[j+1]=v;}
-  // Use the real median, not the shortest interval. A single accepted noise
-  // pulse can be shorter than the true drip period; choosing a[0] turned that
-  // one outlier into a false free-flow/critical alarm. The median rejects both
-  // isolated extra edges (too short) and isolated missed drops (2x/3x period).
-  return n&1U?a[n/2U]:(a[n/2U-1U]+a[n/2U])/2.0f;
+  // A missed optical pulse produces an exact 2x/3x interval. On the installed
+  // chamber this can affect more than half of a short window, so the median
+  // aliases the rate down by 2. The lower quartile recovers the base period,
+  // while still ignoring one or two isolated short pulses (unlike a minimum).
+  // Keep the median while the window is still too small for a robust quartile.
+  if(n<5)return n&1U?a[n/2U]:(a[n/2U-1U]+a[n/2U])/2.0f;
+  return a[n/4U];
 }
 

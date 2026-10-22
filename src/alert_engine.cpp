@@ -53,7 +53,7 @@ void AlertEngine::update(){
       baselineEligible?"YES":"NO",state.vitalsLevel);
   }
   state.baselineRecalibrating=vitals_ai_baseline_recalibrating();
-  if(state.monitoring&&state.dropCount!=lastDropSeen&&state.dropCount>=2&&state.dropIntervalMs){lastDropSeen=state.dropCount;state.dropTrainingSamples=min<uint8_t>(20,state.dropCount-1);updatePhysical(target,state.dropIntervalMs);updateForecast(now,state.dropIntervalMs);}
+  if(state.monitoring&&state.dropCount!=lastDropSeen&&state.dropCount>=2&&state.dropRateIntervalMs){lastDropSeen=state.dropCount;state.dropTrainingSamples=min<uint8_t>(20,state.dropCount-1);updatePhysical(target,state.dropRateIntervalMs);updateForecast(now,state.dropRateIntervalMs);}
   uint32_t elapsed=state.monitoring&&state.monitoringStartMs?now-state.monitoringStartMs:0;
   uint32_t reference=state.lastDropMs?state.lastDropMs:state.monitoringStartMs;uint32_t dropTimeout=max<uint32_t>(Config::DROP_FLOW_TIMEOUT_MIN_MS,max<uint32_t>(2*target+200,state.dropRateIntervalMs*3));bool timedOut=state.monitoring&&target&&reference&&(int32_t)(now-reference)>=0&&now-reference>=dropTimeout;
   state.bagEmpty=state.monitoring&&state.loadCellSignal&&!state.tareInProgress&&state.weightKg*1000.0f<=Config::BAG_EMPTY_GRAMS;

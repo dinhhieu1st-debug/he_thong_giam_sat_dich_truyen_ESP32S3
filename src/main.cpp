@@ -69,23 +69,35 @@ void communicationTask(void *) {
 }
 
 void processSerialTestCommand(){
-#ifdef SMART_IV_SIMULATION
   static String line;
   while(Serial.available()){
     char c=(char)Serial.read();
     if(c=='\n'){
       line.trim();
       if(line.startsWith("SIM ")){
+#ifdef SMART_IV_SIMULATION
         bool ok=sensors.setSimulationScenario(line.substring(4).c_str());
         Serial.printf("[SIM] command %s; active=%s\n",ok?"OK":"INVALID",sensors.simulationScenario());
+#else
+        Serial.println("[CMD] SIM unavailable in production firmware");
+#endif
       }else if(line=="SIM?")Serial.printf("[SIM] active=%s\n",sensors.simulationScenario());
-      else if(line=="START")controlCommands.enqueue(ControlCommandType::SetMonitoring,1);
-      else if(line=="STOP")controlCommands.enqueue(ControlCommandType::SetMonitoring,0);
-      else if(line.startsWith("TARGET "))controlCommands.enqueue(ControlCommandType::SetTargetDrops,line.substring(7).toInt());
+      else if(line=="START"){controlCommands.enqueue(ControlCommandType::SetMonitoring,1);Serial.println("[CMD] monitoring=START");}
+      else if(line=="STOP"){controlCommands.enqueue(ControlCommandType::SetMonitoring,0);Serial.println("[CMD] monitoring=STOP");}
+      else if(line=="TARE"){controlCommands.enqueue(ControlCommandType::ResetTare);Serial.println("[CMD] tare requested");}
+      else if(line.startsWith("TARGET ")){
+        int value=line.substring(7).toInt();
+        if(value>=1&&value<=240){controlCommands.enqueue(ControlCommandType::SetTargetDrops,value);Serial.printf("[CMD] target_dpm=%d; monitoring=START\n",value);}
+        else Serial.println("[CMD] target must be 1..240 dpm");
+      }else if(line=="STATUS"){
+        Serial.printf("[STATUS] monitoring=%s target=%u dpm=%.1f weight_g=%.0f hr=%d spo2=%d level=%u armed=%s causes=%lu wifi=%s server=%s\n",
+          state.monitoring?"YES":"NO",state.targetDropsPerMinute,state.dropsPerMinute,state.weightKg*1000.0f,
+          state.heartRate,state.spo2,state.finalLevel,state.alertsArmed?"YES":"NO",
+          (unsigned long)state.alarmCauseMask,state.wifiConnected?"OK":"NO",state.serverConnected?"OK":"NO");
+      }
       line="";
     }else if(c!='\r'&&line.length()<64)line+=c;
   }
-#endif
 }
 }
 
