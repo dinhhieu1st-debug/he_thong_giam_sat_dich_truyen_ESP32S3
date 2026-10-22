@@ -74,8 +74,17 @@ void processVitalsFrame(int h,int o,uint32_t now){
     bool stable=stableVitalsCount>=4&&inliers>=3&&(high-low)<=25;
     if(preliminary){
       int16_t frameHeart=(int16_t)((sum+inliers/2)/inliers);
-      if(state.heartRate<=0||abs(frameHeart-state.heartRate)>20)state.heartRate=frameHeart;
-      else {int16_t step=(int16_t)lroundf(.35f*(frameHeart-state.heartRate));step=constrain(step,-4,4);state.heartRate+=step;}
+      if(state.heartRate<=0)state.heartRate=frameHeart;
+      else {
+        // MAX30102 occasionally emits a single motion/contact artefact tens of
+        // bpm away from the preceding value. Never copy that jump directly to
+        // telemetry. The five-frame robust mean above supplies the direction;
+        // this physiological slew limit prevents one bad frame becoming a
+        // false chart spike while still following a sustained real change.
+        int16_t step=(int16_t)lroundf(.30f*(frameHeart-state.heartRate));
+        step=constrain(step,-3,3);
+        state.heartRate+=step;
+      }
       state.spo2=o;state.lastVitalsGoodMs=now;
       Serial.printf("[HR] frame hr=%d spo2=%d median5=%d inliers=%u spread=%d state=%s -> hr=%d spo2=%d\n",h,o,middle,inliers,high-low,stable?"TRACKING":"PRELIM",state.heartRate,state.spo2);
     }

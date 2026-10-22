@@ -10,6 +10,7 @@ vitals_ai_result_t ai{};
 uint32_t lastDropSeen, lastBuzzerToggle;
 uint32_t selfTestStarted;
 uint8_t abnormalStreak, recoveryStreak, pendingPhysical=1, previousBaselineSamples, previousTestMode;
+uint8_t vitalsCandidateLevel=1,vitalsCandidateStreak;
 bool buzzerOn;
 float rateHistory[FORECAST_WINDOW]; uint32_t timeHistory[FORECAST_WINDOW];
 uint8_t forecastCount, forecastHead;
@@ -26,6 +27,15 @@ uint8_t absoluteVitalsLevel(int16_t heartRate,int16_t spo2){
   if(heartRate<50||heartRate>120||spo2<94)return 2;
   return 1;
 }
+uint8_t stableVitalsLevel(uint8_t candidate){
+  candidate=constrain(candidate,1,3);
+  if(candidate==state.vitalsLevel){vitalsCandidateLevel=candidate;vitalsCandidateStreak=0;return state.vitalsLevel;}
+  if(candidate!=vitalsCandidateLevel){vitalsCandidateLevel=candidate;vitalsCandidateStreak=1;}
+  else if(vitalsCandidateStreak<255)vitalsCandidateStreak++;
+  const uint8_t required=candidate==3?2:3;
+  if(vitalsCandidateStreak>=required){state.vitalsLevel=candidate;vitalsCandidateStreak=0;}
+  return state.vitalsLevel;
+}
 void refreshDropLevel(){state.serverDripLevel=max(state.physicalDripLevel,state.aiDripLevel);}
 void updatePhysical(uint32_t target,uint32_t actual){uint8_t next=intervalLevel(target,actual);if(next==1){abnormalStreak=0;pendingPhysical=1;if(state.physicalDripLevel==1){recoveryStreak=0;return;}if(++recoveryStreak<RECOVERY_REQUIRED)return;recoveryStreak=0;}else{recoveryStreak=0;if(state.physicalDripLevel==1){abnormalStreak++;if(next>pendingPhysical)pendingPhysical=next;if(abnormalStreak<ABNORMAL_REQUIRED)return;next=pendingPhysical;}abnormalStreak=0;pendingPhysical=1;}state.physicalDripLevel=next;refreshDropLevel();}
 void resetForecast(){forecastCount=forecastHead=0;state.dropsForecast16s=state.dropsTrendDpmPerMin=0;state.dropsForecastTrusted=false;}
@@ -40,7 +50,7 @@ void fuse(){
 
 AlertEngine alertEngine;
 void AlertEngine::begin(){vitals_ai_init();selfTestStarted=millis();pinMode(Config::LED_GREEN_PIN,OUTPUT);pinMode(Config::LED_YELLOW_PIN,OUTPUT);pinMode(Config::LED_RED_PIN,OUTPUT);pinMode(Config::BUZZER_PIN,OUTPUT);outputsOff();}
-void AlertEngine::resetTraining(){vitals_ai_reset();ai={};ai.level=1;previousBaselineSamples=0;uint32_t target=state.targetDropsPerMinute?60000UL/state.targetDropsPerMinute:0;dropSensor.setMinGapMs(target/3);dropSensor.reset();resetForecast();lastDropSeen=0;state.dropTrainingSamples=state.vitalsTrainingSamples=0;state.alertsArmed=state.lineBlocked=false;state.finalLevel=state.vitalsLevel=state.physicalDripLevel=state.aiDripLevel=state.serverDripLevel=1;abnormalStreak=recoveryStreak=0;pendingPhysical=1;state.monitoringStartMs=millis();outputsOff();}
+void AlertEngine::resetTraining(){vitals_ai_reset();ai={};ai.level=1;previousBaselineSamples=0;vitalsCandidateLevel=1;vitalsCandidateStreak=0;uint32_t target=state.targetDropsPerMinute?60000UL/state.targetDropsPerMinute:0;dropSensor.setMinGapMs(target/3);dropSensor.reset();resetForecast();lastDropSeen=0;state.dropTrainingSamples=state.vitalsTrainingSamples=0;state.alertsArmed=state.lineBlocked=false;state.finalLevel=state.vitalsLevel=state.physicalDripLevel=state.aiDripLevel=state.serverDripLevel=1;abnormalStreak=recoveryStreak=0;pendingPhysical=1;state.monitoringStartMs=millis();outputsOff();}
 void AlertEngine::recalibrateBaseline(){vitals_ai_begin_baseline_recalibration();}
 
 void AlertEngine::update(){
@@ -48,7 +58,7 @@ void AlertEngine::update(){
   if(state.vitalsTestMode!=previousTestMode){if(previousTestMode==0&&state.vitalsTestMode!=0)vitals_ai_begin_test();else if(previousTestMode!=0&&state.vitalsTestMode==0)vitals_ai_end_test(&ai);previousTestMode=state.vitalsTestMode;}
   refreshDropLevel();
   static uint32_t lastVitalsFed;
-  if(state.monitoring&&state.heartSignal&&state.lastVitalsGoodMs!=lastVitalsFed){lastVitalsFed=state.lastVitalsGoodMs;int16_t h=state.heartRate,o=state.spo2;if(ai.baseline_samples>=20){if(state.vitalsTestMode==2){h=45;o=93;}else if(state.vitalsTestMode==3){h=35;o=82;}}state.aiHeartRate=h;state.aiSpo2=o;vitals_ai_step(h,o,true,&ai);state.vitalsTrainingSamples=ai.history_samples;state.vitalsLevel=max<uint8_t>(ai.level,absoluteVitalsLevel(h,o));state.hrBaseline=ai.hr_baseline;state.spo2Baseline=ai.spo2_baseline;state.hrForecast16s=ai.hr_forecast_16s;state.spo2Forecast16s=ai.spo2_forecast_16s;state.anomalyScoreX100=ai.anomaly_score_x100;state.baselineSamples=ai.baseline_samples;state.tsReady=ai.history_ready;state.tsAnomaly=ai.ai_anomaly;state.hrForecastTrusted=ai.history_ready&&!ai.ai_anomaly;state.heartRateAbnormal=h<50||h>120;state.spo2Low=o<94;if(previousBaselineSamples<20&&ai.baseline_samples>=20){state.baselineEventCount++;state.baselineJustCompleted=true;}previousBaselineSamples=ai.baseline_samples;if(vitals_ai_take_baseline_recalibration_completed()){state.baselineEventCount++;state.baselineJustCompleted=true;}}
+  if(state.monitoring&&state.heartSignal&&state.lastVitalsGoodMs!=lastVitalsFed){lastVitalsFed=state.lastVitalsGoodMs;int16_t h=state.heartRate,o=state.spo2;if(ai.baseline_samples>=20){if(state.vitalsTestMode==2){h=45;o=93;}else if(state.vitalsTestMode==3){h=35;o=82;}}state.aiHeartRate=h;state.aiSpo2=o;vitals_ai_step(h,o,true,&ai);state.vitalsTrainingSamples=ai.history_samples;state.vitalsLevel=stableVitalsLevel(max<uint8_t>(ai.level,absoluteVitalsLevel(h,o)));state.hrBaseline=ai.hr_baseline;state.spo2Baseline=ai.spo2_baseline;state.hrForecast16s=ai.hr_forecast_16s;state.spo2Forecast16s=ai.spo2_forecast_16s;state.anomalyScoreX100=ai.anomaly_score_x100;state.baselineSamples=ai.baseline_samples;state.tsReady=ai.history_ready;state.tsAnomaly=ai.ai_anomaly;state.hrForecastTrusted=ai.history_ready&&!ai.ai_anomaly;state.heartRateAbnormal=state.vitalsLevel>1&&(h<50||h>120);state.spo2Low=state.vitalsLevel>1&&o<94;if(previousBaselineSamples<20&&ai.baseline_samples>=20){state.baselineEventCount++;state.baselineJustCompleted=true;}previousBaselineSamples=ai.baseline_samples;if(vitals_ai_take_baseline_recalibration_completed()){state.baselineEventCount++;state.baselineJustCompleted=true;}}
   static uint32_t lastAiLogMs;
   if(state.monitoring&&state.heartSignal&&state.lastVitalsGoodMs==lastVitalsFed&&lastVitalsFed!=lastAiLogMs){
     lastAiLogMs=lastVitalsFed;
