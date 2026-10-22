@@ -115,12 +115,15 @@ float DropSensor::medianIntervalMs() const {
   uint32_t a[9];
   for (uint8_t i=0;i<n;i++) a[i]=snapshot[(head+20-1-i)%20];
   for(uint8_t i=1;i<n;i++){uint32_t v=a[i];int j=i-1;while(j>=0&&a[j]>v){a[j+1]=a[j];j--;}a[j+1]=v;}
-  // A missed optical pulse produces an exact 2x/3x interval. On the installed
-  // chamber this can affect more than half of a short window, so the median
-  // aliases the rate down by 2. The lower quartile recovers the base period,
-  // while still ignoring one or two isolated short pulses (unlike a minimum).
-  // Keep the median while the window is still too small for a robust quartile.
+  // A missed optical pulse produces a 2x/3x/... interval. On the installed
+  // chamber missed pulses can dominate a short window, so even the lower
+  // quartile can alias the rate down by 2. Average the shortest third: the
+  // 30 ms pulse-width gate and target-derived minimum gap have already removed
+  // electrical chatter, while this estimator ignores any number of long gaps.
+  // Keep the median while the window is still too small for a robust estimate.
   if(n<5)return n&1U?a[n/2U]:(a[n/2U-1U]+a[n/2U])/2.0f;
-  return a[n/4U];
+  uint8_t baseCount=max<uint8_t>(2,n/3U);
+  uint32_t sum=0;for(uint8_t i=0;i<baseCount;i++)sum+=a[i];
+  return (float)sum/baseCount;
 }
 

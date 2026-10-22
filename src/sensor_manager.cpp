@@ -142,7 +142,10 @@ void SensorManager::update() {
   if(dpm&&(!simNextDropMs||(int32_t)(now-simNextDropMs)>=0)){
     int32_t jitter=(int32_t)(esp_random()%121)-60;
     uint32_t interval=max<int32_t>(220,60000/(int32_t)dpm+jitter);
-    uint32_t width=7000+(esp_random()%5000);
+    // Match the real optical chamber captured on this installation: a drop
+    // blocks the beam for about 70..130 ms, while electrical glitches are
+    // only a few microseconds to a couple of milliseconds.
+    uint32_t width=70000+(esp_random()%60000);
     dropSensor.injectPulse(width,now);
     simNextDropMs=now+interval;
   }
