@@ -422,12 +422,12 @@ public static class VitalsStatusEvaluator
     private static string DescribeLineState(BedReading reading) => reading.LineState switch
     {
         2 => "Đường truyền bị tắc — giọt chậm và khối lượng túi không giảm",
-        3 => "Chảy tự do — túi dịch cạn nhanh hơn nhiều so với chỉ định",
+        3 => "Chảy tự do — tốc độ giọt nhanh hơn nhiều so với chỉ định",
         4 => "Lỗi cảm biến giọt — vẫn đếm giọt nhưng khối lượng túi không thay đổi",
-        5 => "Túi dịch đã hết",
+        5 => "Không phát hiện khối lượng trên cân",
         1 => reading.RemainingMin is int min
-             ? $"Túi dịch sắp hết — còn khoảng {min} phút"
-             : "Túi dịch sắp hết",
+             ? $"Khối lượng dịch còn lại ước tính đủ khoảng {min} phút"
+             : "Khối lượng dịch đang giảm",
         _ => "Cần kiểm tra đường truyền dịch — sinh hiệu bệnh nhân bình thường",
     };
 

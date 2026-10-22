@@ -21,13 +21,18 @@ void setBuzzer(bool on){
   buzzerOn=on;
 }
 uint8_t intervalLevel(uint32_t target,uint32_t actual){if(!target||!actual)return 1;float ratio=fabsf((float)actual-(float)target)/(float)target;return ratio>Config::DROP_CRITICAL_RATIO?3:(ratio>Config::DROP_WARNING_RATIO?2:1);}
+uint8_t absoluteVitalsLevel(int16_t heartRate,int16_t spo2){
+  if(heartRate<40||heartRate>150||spo2<85)return 3;
+  if(heartRate<50||heartRate>120||spo2<94)return 2;
+  return 1;
+}
 void refreshDropLevel(){state.serverDripLevel=max(state.physicalDripLevel,state.aiDripLevel);}
 void updatePhysical(uint32_t target,uint32_t actual){uint8_t next=intervalLevel(target,actual);if(next==1){abnormalStreak=0;pendingPhysical=1;if(state.physicalDripLevel==1){recoveryStreak=0;return;}if(++recoveryStreak<RECOVERY_REQUIRED)return;recoveryStreak=0;}else{recoveryStreak=0;if(state.physicalDripLevel==1){abnormalStreak++;if(next>pendingPhysical)pendingPhysical=next;if(abnormalStreak<ABNORMAL_REQUIRED)return;next=pendingPhysical;}abnormalStreak=0;pendingPhysical=1;}state.physicalDripLevel=next;refreshDropLevel();}
 void resetForecast(){forecastCount=forecastHead=0;state.dropsForecast16s=state.dropsTrendDpmPerMin=0;state.dropsForecastTrusted=false;}
 void updateForecast(uint32_t now,uint32_t interval){if(!interval)return;rateHistory[forecastHead]=60000.0f/interval;timeHistory[forecastHead]=now;forecastHead=(forecastHead+1)%FORECAST_WINDOW;if(forecastCount<FORECAST_WINDOW)forecastCount++;if(forecastCount<FORECAST_WINDOW){state.dropsForecastTrusted=false;return;}uint8_t oldest=forecastHead;uint32_t origin=timeHistory[oldest];float sx=0,sy=0,sxx=0,sxy=0;for(uint8_t i=0;i<FORECAST_WINDOW;i++){uint8_t k=(oldest+i)%FORECAST_WINDOW;float x=(timeHistory[k]-origin)/1000.0f,y=rateHistory[k];sx+=x;sy+=y;sxx+=x*x;sxy+=x*y;}float n=FORECAST_WINDOW,den=n*sxx-sx*sx,slope=fabsf(den)>0.001f?(n*sxy-sx*sy)/den:0;slope=constrain(slope,-2.0f,2.0f);float latest=rateHistory[(forecastHead+FORECAST_WINDOW-1)%FORECAST_WINDOW];state.dropsTrendDpmPerMin=slope*60;state.dropsForecast16s=constrain(latest+slope*16,0.0f,240.0f);state.dropsForecastTrusted=state.physicalDripLevel==1;}
 void fuse(){
   bool hardVitals=state.heartSignal&&(state.heartRate<40||state.heartRate>160||state.spo2<85);
-  bool critical=(state.alarmCauseMask&(CAUSE_LINE_BLOCKED|CAUSE_BAG_EMPTY|CAUSE_VITALS_DISCONNECTED|CAUSE_FINGER_ABSENT))||hardVitals||state.vitalsLevel==3||state.serverDripLevel==3;
+  bool critical=(state.alarmCauseMask&(CAUSE_LINE_BLOCKED|CAUSE_VITALS_DISCONNECTED|CAUSE_FINGER_ABSENT))||hardVitals||state.vitalsLevel==3||state.serverDripLevel==3;
   bool warning=state.alarmCauseMask!=CAUSE_NONE||state.vitalsLevel>1||state.serverDripLevel>1;
   state.finalLevel=critical?3:(warning?2:1);
 }
@@ -43,7 +48,7 @@ void AlertEngine::update(){
   if(state.vitalsTestMode!=previousTestMode){if(previousTestMode==0&&state.vitalsTestMode!=0)vitals_ai_begin_test();else if(previousTestMode!=0&&state.vitalsTestMode==0)vitals_ai_end_test(&ai);previousTestMode=state.vitalsTestMode;}
   refreshDropLevel();
   static uint32_t lastVitalsFed;
-  if(state.monitoring&&state.heartSignal&&state.lastVitalsGoodMs!=lastVitalsFed){lastVitalsFed=state.lastVitalsGoodMs;int16_t h=state.heartRate,o=state.spo2;if(ai.baseline_samples>=20){if(state.vitalsTestMode==2){h=(int16_t)(ai.hr_baseline*.83f+.5f);o=(int16_t)(ai.spo2_baseline+.5f);}else if(state.vitalsTestMode==3){h=(int16_t)(ai.hr_baseline*.75f+.5f);o=(int16_t)(ai.spo2_baseline*.75f+.5f);}}state.aiHeartRate=h;state.aiSpo2=o;vitals_ai_step(h,o,true,&ai);state.vitalsTrainingSamples=ai.history_samples;state.vitalsLevel=ai.level;state.hrBaseline=ai.hr_baseline;state.spo2Baseline=ai.spo2_baseline;state.hrForecast16s=ai.hr_forecast_16s;state.spo2Forecast16s=ai.spo2_forecast_16s;state.anomalyScoreX100=ai.anomaly_score_x100;state.baselineSamples=ai.baseline_samples;state.tsReady=ai.history_ready;state.tsAnomaly=ai.ai_anomaly;state.hrForecastTrusted=ai.history_ready&&!ai.ai_anomaly;float hrDev=ai.hr_baseline>0?fabsf(h-ai.hr_baseline)/ai.hr_baseline:0,spDev=ai.spo2_baseline>0?fabsf(o-ai.spo2_baseline)/ai.spo2_baseline:0;state.heartRateAbnormal=h<45||h>150||hrDev>=.15f;state.spo2Low=o<90||spDev>=.15f;if(previousBaselineSamples<20&&ai.baseline_samples>=20){state.baselineEventCount++;state.baselineJustCompleted=true;}previousBaselineSamples=ai.baseline_samples;if(vitals_ai_take_baseline_recalibration_completed()){state.baselineEventCount++;state.baselineJustCompleted=true;}}
+  if(state.monitoring&&state.heartSignal&&state.lastVitalsGoodMs!=lastVitalsFed){lastVitalsFed=state.lastVitalsGoodMs;int16_t h=state.heartRate,o=state.spo2;if(ai.baseline_samples>=20){if(state.vitalsTestMode==2){h=45;o=93;}else if(state.vitalsTestMode==3){h=35;o=82;}}state.aiHeartRate=h;state.aiSpo2=o;vitals_ai_step(h,o,true,&ai);state.vitalsTrainingSamples=ai.history_samples;state.vitalsLevel=max<uint8_t>(ai.level,absoluteVitalsLevel(h,o));state.hrBaseline=ai.hr_baseline;state.spo2Baseline=ai.spo2_baseline;state.hrForecast16s=ai.hr_forecast_16s;state.spo2Forecast16s=ai.spo2_forecast_16s;state.anomalyScoreX100=ai.anomaly_score_x100;state.baselineSamples=ai.baseline_samples;state.tsReady=ai.history_ready;state.tsAnomaly=ai.ai_anomaly;state.hrForecastTrusted=ai.history_ready&&!ai.ai_anomaly;state.heartRateAbnormal=h<50||h>120;state.spo2Low=o<94;if(previousBaselineSamples<20&&ai.baseline_samples>=20){state.baselineEventCount++;state.baselineJustCompleted=true;}previousBaselineSamples=ai.baseline_samples;if(vitals_ai_take_baseline_recalibration_completed()){state.baselineEventCount++;state.baselineJustCompleted=true;}}
   static uint32_t lastAiLogMs;
   if(state.monitoring&&state.heartSignal&&state.lastVitalsGoodMs==lastVitalsFed&&lastVitalsFed!=lastAiLogMs){
     lastAiLogMs=lastVitalsFed;
@@ -56,25 +61,26 @@ void AlertEngine::update(){
   if(state.monitoring&&state.dropCount!=lastDropSeen&&state.dropCount>=2&&state.dropRateIntervalMs){lastDropSeen=state.dropCount;state.dropTrainingSamples=min<uint8_t>(20,state.dropCount-1);updatePhysical(target,state.dropRateIntervalMs);updateForecast(now,state.dropRateIntervalMs);}
   uint32_t elapsed=state.monitoring&&state.monitoringStartMs?now-state.monitoringStartMs:0;
   uint32_t reference=state.lastDropMs?state.lastDropMs:state.monitoringStartMs;uint32_t dropTimeout=max<uint32_t>(Config::DROP_FLOW_TIMEOUT_MIN_MS,max<uint32_t>(2*target+200,state.dropRateIntervalMs*3));bool timedOut=state.monitoring&&target&&reference&&(int32_t)(now-reference)>=0&&now-reference>=dropTimeout;
-  state.bagEmpty=state.monitoring&&state.loadCellSignal&&!state.tareInProgress&&state.weightKg*1000.0f<=Config::BAG_EMPTY_GRAMS;
+  // The scale remains available for display and volume estimation, but an
+  // empty/light bag is not an alarm source. Flow safety is decided by drops.
+  state.bagEmpty=false;
   state.scaleFault=state.monitoring&&elapsed>=Config::TRAINING_TIMEOUT_MS&&!state.tareInProgress&&!state.loadCellSignal;
   state.dropSensorFault=millis()-selfTestStarted>=Config::SELF_TEST_MS&&!state.dropSensorReady;
   state.fingerAbsent=state.monitoring&&elapsed>=Config::VITALS_MISSING_ALARM_MS&&state.vitalsSensorConnected&&!state.heartSignal;
-  state.lineBlocked=timedOut&&!state.bagEmpty;
+  state.lineBlocked=timedOut;
   if(state.lineBlocked){state.physicalDripLevel=3;abnormalStreak=recoveryStreak=0;pendingPhysical=1;refreshDropLevel();}
   if(timedOut||elapsed>=Config::TRAINING_TIMEOUT_MS)state.alertsArmed=true;
   state.alarmCauseMask=CAUSE_NONE;
   if(state.lineBlocked)state.alarmCauseMask|=CAUSE_LINE_BLOCKED;
-  if(state.bagEmpty)state.alarmCauseMask|=CAUSE_BAG_EMPTY;
   if(state.scaleFault)state.alarmCauseMask|=CAUSE_SCALE_FAULT;
   if(state.dropSensorFault)state.alarmCauseMask|=CAUSE_DROP_SENSOR_FAULT;
   if(state.monitoring&&elapsed>=Config::VITALS_MISSING_ALARM_MS&&!state.vitalsSensorConnected)state.alarmCauseMask|=CAUSE_VITALS_DISCONNECTED;
   else if(state.fingerAbsent)state.alarmCauseMask|=CAUSE_FINGER_ABSENT;
-  bool hardVitals=state.heartSignal&&(state.heartRate<40||state.heartRate>160||state.spo2<85);
+  bool hardVitals=state.heartSignal&&absoluteVitalsLevel(state.heartRate,state.spo2)==3;
   if(hardVitals||state.vitalsLevel>1)state.alarmCauseMask|=CAUSE_VITALS_ABNORMAL;
   if(state.serverDripLevel>1)state.alarmCauseMask|=CAUSE_DROP_RATE;
   state.dripAnomaly=state.serverDripLevel>1;state.vitalsAnomaly=state.vitalsLevel>1;state.lineBranch=state.lineBlocked||state.dripAnomaly;state.patientBranch=!state.heartSignal||!state.spo2Signal||state.vitalsAnomaly||hardVitals||state.spo2Low||state.heartRateAbnormal;
-  if(!state.monitoring){state.alertsArmed=false;state.alarmCauseMask=CAUSE_NONE;state.finalLevel=1;state.lineBranch=state.patientBranch=state.dripAnomaly=state.vitalsAnomaly=false;if(now-selfTestStarted<Config::SELF_TEST_MS){state.operatingMode=OperatingMode::SELF_TEST;uint8_t phase=(now-selfTestStarted)/1000;digitalWrite(Config::LED_GREEN_PIN,phase==0);digitalWrite(Config::LED_YELLOW_PIN,phase==1);digitalWrite(Config::LED_RED_PIN,phase>=2);setBuzzer(false);}else{state.operatingMode=OperatingMode::STANDBY;outputsOff();}return;}if(!state.alertsArmed&&state.dropTrainingSamples>=20&&state.vitalsTrainingSamples>=20)state.alertsArmed=true;if(!state.alertsArmed){state.operatingMode=OperatingMode::TRAINING;state.finalLevel=1;outputsOff();return;}fuse();
+  if(!state.monitoring){state.alertsArmed=false;state.alarmCauseMask=CAUSE_NONE;state.finalLevel=1;state.lineBranch=state.patientBranch=state.dripAnomaly=state.vitalsAnomaly=false;if(now-selfTestStarted<Config::SELF_TEST_MS){state.operatingMode=OperatingMode::SELF_TEST;uint8_t phase=(now-selfTestStarted)/1000;digitalWrite(Config::LED_GREEN_PIN,phase==0);digitalWrite(Config::LED_YELLOW_PIN,phase==1);digitalWrite(Config::LED_RED_PIN,phase>=2);setBuzzer(false);}else{state.operatingMode=OperatingMode::STANDBY;outputsOff();}return;}if(!state.alertsArmed&&(state.dropTrainingSamples>=20||state.vitalsLevel>1))state.alertsArmed=true;if(!state.alertsArmed){state.operatingMode=OperatingMode::TRAINING;state.finalLevel=1;outputsOff();return;}fuse();
   if(state.finalLevel==3)state.operatingMode=OperatingMode::CRITICAL;else if(state.finalLevel==2&&(state.scaleFault||state.dropSensorFault))state.operatingMode=OperatingMode::SENSOR_FAULT;else if(state.finalLevel==2)state.operatingMode=OperatingMode::WARNING;else state.operatingMode=OperatingMode::MONITORING;
   if(state.finalLevel==1){digitalWrite(Config::LED_GREEN_PIN,HIGH);digitalWrite(Config::LED_YELLOW_PIN,LOW);digitalWrite(Config::LED_RED_PIN,LOW);setBuzzer(false);return;}
   digitalWrite(Config::LED_GREEN_PIN,LOW);

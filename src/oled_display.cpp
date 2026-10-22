@@ -21,7 +21,7 @@ void largeValue(int16_t x,int16_t y,const String &text){display.setTextSize(2);d
 void centered(int16_t y,const String &text){display.setTextSize(1);int16_t x=(128-(int16_t)text.length()*6)/2;if(x<0)x=0;display.setCursor(x,y);display.print(text);}
 // Font mac dinh cua SSD1306 khong co dau tieng Viet, vi vay dung chu Viet
 // khong dau de thong bao tren OLED van doc duoc va khong bi ky tu rac.
-String causeText(){uint16_t c=state.alarmCauseMask;if(c&CAUSE_BAG_EMPTY)return "TUI DICH CAN";if(c&CAUSE_LINE_BLOCKED)return "TAC DAY TRUYEN";if(c&CAUSE_VITALS_DISCONNECTED)return "MAT CAM BIEN SINH HIEU";if(c&CAUSE_FINGER_ABSENT)return "MAT TIN HIEU NGON TAY";if(c&CAUSE_SCALE_FAULT)return "LOI CAM BIEN CAN";if(c&CAUSE_DROP_SENSOR_FAULT)return "LOI CAM BIEN GIOT";if(c&CAUSE_VITALS_ABNORMAL)return "SINH HIEU BAT THUONG";if(c&CAUSE_DROP_RATE)return "SAI TOC DO GIOT";return "KIEM TRA HE THONG";}
+String causeText(){uint16_t c=state.alarmCauseMask;if(c&CAUSE_LINE_BLOCKED)return "TAC DAY TRUYEN";if(c&CAUSE_VITALS_DISCONNECTED)return "MAT CAM BIEN SINH HIEU";if(c&CAUSE_FINGER_ABSENT)return "MAT TIN HIEU NGON TAY";if(c&CAUSE_SCALE_FAULT)return "LOI CAM BIEN CAN";if(c&CAUSE_DROP_SENSOR_FAULT)return "LOI CAM BIEN GIOT";if(c&CAUSE_VITALS_ABNORMAL)return "SINH HIEU BAT THUONG";if(c&CAUSE_DROP_RATE)return "SAI TOC DO GIOT";return "KIEM TRA HE THONG";}
 
 bool i2cPresent(uint8_t address) {
   Wire.beginTransmission(address);

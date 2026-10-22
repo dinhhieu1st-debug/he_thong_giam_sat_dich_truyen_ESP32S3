@@ -110,9 +110,9 @@ public sealed class BedState
     /// 3 alarm band.</summary>
     public int? VitalsTestMode { get; set; }
 
-    /// <summary>SpO2 below 90 or 15% off baseline, from the firmware's alarm bitmap.</summary>
+    /// <summary>SpO2 below the fixed safe threshold, from the firmware alarm bitmap.</summary>
     public bool Spo2Low { get; set; }
-    /// <summary>Heart rate outside 45..150 or 15% off baseline, same bitmap.</summary>
+    /// <summary>Heart rate outside the fixed safe threshold, same bitmap.</summary>
     public bool HeartRateAbnormal { get; set; }
     /// <summary>Most recent measured gap between two drops, in ms - the number
     /// the drip level is computed from.</summary>
