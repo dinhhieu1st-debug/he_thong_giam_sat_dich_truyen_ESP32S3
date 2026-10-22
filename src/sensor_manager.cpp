@@ -21,7 +21,7 @@ uint8_t heartCount, oxygenCount, weightCount;
 // already-calculated frames. The optical/FIFO algorithm itself is deliberately
 // not copied because this module exposes results rather than raw RED/IR FIFO.
 constexpr uint8_t VITALS_SMOOTH_SAMPLES=5;
-constexpr uint32_t VITALS_FRAME_MS=4000;
+constexpr uint32_t VITALS_FRAME_MS=2000;
 int16_t stableHeart[VITALS_SMOOTH_SAMPLES],stableOxygen[VITALS_SMOOTH_SAMPLES];
 uint8_t stableVitalsCount,stableVitalsHead;
 uint8_t invalidVitalsFrames;
@@ -174,7 +174,8 @@ void SensorManager::update() {
   state.dropCount=dropSensor.count();state.dropIntervalMs=dropSensor.lastIntervalMs();state.lastDropMs=dropSensor.lastDropMs();
   if(state.dropCount!=lastLoggedDrop){lastLoggedDrop=state.dropCount;Serial.printf("[DROP] n=%lu interval_ms=%lu pulse_us=%lu\n",(unsigned long)state.dropCount,(unsigned long)state.dropIntervalMs,(unsigned long)dropSensor.lastPulseWidthUs());}
   float stable=dropSensor.medianIntervalMs();state.dropRateIntervalMs=stable>0?(uint32_t)lroundf(stable):0;uint32_t targetMs=state.targetDropsPerMinute?60000UL/state.targetDropsPerMinute:0;
-  uint32_t flowTimeout=max<uint32_t>(Config::DROP_FLOW_TIMEOUT_MIN_MS,max<uint32_t>(2*targetMs+200,state.dropRateIntervalMs*3));
+  uint32_t baseMs=state.dropRateIntervalMs?state.dropRateIntervalMs:targetMs;
+  uint32_t flowTimeout=max<uint32_t>(Config::DROP_FLOW_TIMEOUT_MIN_MS,baseMs*4+500);
   bool flowCurrent=state.lastDropMs&&(int32_t)(millis()-state.lastDropMs)>=0&&millis()-state.lastDropMs<flowTimeout;
   state.dropSignal=state.dropSensorReady&&flowCurrent;
   state.dropsPerMinute=flowCurrent&&stable>0?60000.0f/stable:0;

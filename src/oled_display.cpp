@@ -69,7 +69,7 @@ void OledDisplay::update() {
   // begin() retries reset the bus shared with DFRobot_BloodOxygen_S and were
   // the cause of the alternating Ready/Disconnected state.
   if (!ready) return;
-  if (now-lastDraw < 500) return;
+  if (now-lastDraw < 250) return;
   lastDraw=now;
   display.clearDisplay();
   display.setTextColor(SSD1306_WHITE);
