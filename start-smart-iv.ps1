@@ -8,7 +8,9 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$dashboardUrl = "http://${PiHost}:3000"
+$serverBaseUrl = "http://${PiHost}:3000"
+$dashboardUrl = "${serverBaseUrl}/login.html"
+$healthUrl = "${serverBaseUrl}/healthz"
 
 $plink = Get-Command plink.exe -ErrorAction SilentlyContinue
 if (-not $plink) {
@@ -45,7 +47,12 @@ $webReady = $false
 $tcpReady = $false
 
 do {
-    $webReady = Test-NetConnection $PiHost -Port 3000 -InformationLevel Quiet -WarningAction SilentlyContinue
+    try {
+        $health = Invoke-RestMethod -Uri $healthUrl -TimeoutSec 3
+        $webReady = $health.status -eq "ok"
+    } catch {
+        $webReady = $false
+    }
     $tcpReady = Test-NetConnection $PiHost -Port 5000 -InformationLevel Quiet -WarningAction SilentlyContinue
     if (-not ($webReady -and $tcpReady)) {
         Start-Sleep -Seconds 1
@@ -60,6 +67,7 @@ if (-not ($webReady -and $tcpReady)) {
 
 Write-Host "[4/4] Smart IV da san sang:" -ForegroundColor Green
 Write-Host "      Dashboard : $dashboardUrl"
+Write-Host "      Web health: OK"
 Write-Host "      ESP32 TCP  : ${PiHost}:5000"
 
 if (-not $NoBrowser) {
