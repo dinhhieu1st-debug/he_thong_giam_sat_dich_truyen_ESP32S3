@@ -3,7 +3,14 @@
 // subscribe rather than knowing about SignalR directly).
 const MonitoringHub = (() => {
   const connection = new signalR.HubConnectionBuilder()
-    .withUrl("/hubs/monitoring")
+    /* This is a direct LAN connection to Kestrel, so WebSockets are always
+     * available. Skipping negotiation prevents SignalR falling back to a
+     * long-poll request that keeps some Windows browsers showing an endless
+     * page-loading spinner after F5. */
+    .withUrl("/hubs/monitoring", {
+      transport: signalR.HttpTransportType.WebSockets,
+      skipNegotiation: true
+    })
     .withAutomaticReconnect()
     .build();
 

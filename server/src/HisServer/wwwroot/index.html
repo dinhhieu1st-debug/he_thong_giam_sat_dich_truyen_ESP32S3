@@ -19,6 +19,9 @@
     var reason = event.reason && (event.reason.stack || event.reason.message || event.reason);
     window.reportUiDiagnostic("rejection", reason);
   });
+  window.addEventListener("load", function () {
+    window.reportUiDiagnostic("window-loaded", "complete");
+  });
   window.reportUiDiagnostic("html-loaded", location.href);
 
   // Runs before the stylesheet link below so the saved theme applies on the
@@ -328,7 +331,7 @@
 <script src="js/ui-utils.js"></script>
 <script src="js/api.js?v=20261026-2338"></script>
 <script src="js/state.js"></script>
-<script src="js/signalr-client.js"></script>
+<script src="js/signalr-client.js?v=20261026-2350"></script>
 <script src="js/charts.js"></script>
 <script src="js/dashboard.js"></script>
 <script src="js/beds.js"></script>
