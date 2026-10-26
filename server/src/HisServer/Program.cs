@@ -161,16 +161,18 @@ app.UseCors();
 app.UseAuthentication();
 
 /* Static files are served by middleware that runs before endpoint routing, so
- * the authorization above does not cover them: without this, the whole console
- * HTML/JS is readable while signed out. The page shell alone leaks no patient
- * data, but it is confusing to land on a dashboard that then fails every API
- * call, so unauthenticated navigation goes to the login page instead. */
+ * the authorization above does not cover them. Keep the HTML console behind
+ * authentication, but allow the non-clinical JS bundles to load. This is
+ * important when a browser has a cached index.html after its session expires:
+ * session.js must still run, receive 401 from /api/auth/me and redirect to the
+ * login page. Blocking the bundle instead leaves a convincing but inert
+ * dashboard with every counter stuck at zero. */
 app.Use(async (context, next) =>
 {
     var path = context.Request.Path.Value ?? "/";
     var isPublic = path.StartsWith("/login", StringComparison.OrdinalIgnoreCase)
                    || path.StartsWith("/css/", StringComparison.OrdinalIgnoreCase)
-                   || path.StartsWith("/js/login.js", StringComparison.OrdinalIgnoreCase)
+                   || path.StartsWith("/js/", StringComparison.OrdinalIgnoreCase)
                    || path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase)
                    || path.StartsWith("/healthz", StringComparison.OrdinalIgnoreCase)
                    || path.StartsWith("/hubs/", StringComparison.OrdinalIgnoreCase);
@@ -199,7 +201,13 @@ app.UseStaticFiles(new StaticFileOptions
 {
     OnPrepareResponse = ctx =>
     {
-        ctx.Context.Response.Headers.CacheControl = "no-cache, must-revalidate";
+        /* Never keep an authenticated HTML shell. Assets may be revalidated,
+         * but an old index page must not survive a server restart or network
+         * change and masquerade as a working zero-bed dashboard. */
+        ctx.Context.Response.Headers.CacheControl =
+            ctx.File.Name.EndsWith(".html", StringComparison.OrdinalIgnoreCase)
+                ? "no-store"
+                : "no-cache, must-revalidate";
     }
 });
 
