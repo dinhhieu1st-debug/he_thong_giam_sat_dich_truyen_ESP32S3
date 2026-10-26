@@ -1,12 +1,56 @@
 // Thin fetch wrappers around the REST API. No build step / bundler — plain
 // browser JS, loaded as a global `Api` object.
 const Api = (() => {
-  async function request(method, path, body) {
-    const response = await fetch(path, {
-      method,
-      headers: body ? { "Content-Type": "application/json" } : undefined,
-      body: body ? JSON.stringify(body) : undefined
+  function getJsonWithXhr(path) {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("GET", `${path}${path.includes("?") ? "&" : "?"}_=${Date.now()}`, true);
+      xhr.timeout = 8000;
+      xhr.withCredentials = true;
+      xhr.setRequestHeader("Cache-Control", "no-cache");
+      xhr.onload = () => {
+        if (xhr.status === 401) {
+          location.href = "/login.html";
+          reject(new Error("Your session has expired"));
+          return;
+        }
+        if (xhr.status === 403) {
+          reject(new Error("You do not have permission for that action"));
+          return;
+        }
+        if (xhr.status < 200 || xhr.status >= 300) {
+          reject(new Error(`GET ${path} failed: ${xhr.status}`));
+          return;
+        }
+        try {
+          resolve(JSON.parse(xhr.responseText));
+        } catch (err) {
+          reject(new Error(`GET ${path} returned invalid JSON: ${err.message}`));
+        }
+      };
+      xhr.onerror = () => reject(new Error(`GET ${path} failed: network error`));
+      xhr.ontimeout = () => reject(new Error(`GET ${path} timed out after 8 seconds`));
+      xhr.send();
     });
+  }
+
+  async function request(method, path, body) {
+    /* A network-adapter/hotspot change can leave a browser connection in a
+     * half-open state: headers arrive but response.json() never completes.
+     * Without a timeout, initial /api/beds blocks main() forever and the page
+     * looks valid while every counter/button remains at its static default.
+     * Abort the whole operation (including body consumption) so startup can
+     * continue and the realtime channel can repopulate live state. */
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    let response;
+    try {
+      response = await fetch(path, {
+        method,
+        headers: body ? { "Content-Type": "application/json" } : undefined,
+        body: body ? JSON.stringify(body) : undefined,
+        signal: controller.signal
+      });
 
     /* The session cookie lasts one shift. When it expires mid-use every call
      * starts failing, and without this the UI would show a wall of parse
@@ -25,16 +69,24 @@ const Api = (() => {
       throw new Error(`${method} ${path} failed: ${response.status} ${text}`);
     }
 
-    if (response.status === 204) {
-      return null;
-    }
+      if (response.status === 204) {
+        return null;
+      }
 
-    const contentType = response.headers.get("content-type") || "";
-    return contentType.includes("application/json") ? response.json() : null;
+      const contentType = response.headers.get("content-type") || "";
+      return contentType.includes("application/json") ? await response.json() : null;
+    } catch (err) {
+      if (err?.name === "AbortError") {
+        throw new Error(`${method} ${path} timed out after 8 seconds`);
+      }
+      throw err;
+    } finally {
+      clearTimeout(timeout);
+    }
   }
 
   return {
-    getBeds: () => request("GET", "/api/beds"),
+    getBeds: () => getJsonWithXhr("/ward-data"),
     createBed: (bedId, room) => request("POST", "/api/beds", { bedId, room }),
     updateBed: (bedId, patch) => request("PUT", `/api/beds/${encodeURIComponent(bedId)}`, patch),
     deleteBed: (bedId) => request("DELETE", `/api/beds/${encodeURIComponent(bedId)}`),

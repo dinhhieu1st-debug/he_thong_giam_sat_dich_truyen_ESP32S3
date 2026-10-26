@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$PiHost = "192.168.137.227",
+    [string]$PiHost,
     [string]$PiUser = "pi",
     [Parameter(Mandatory = $true)]
     [string]$PiPassword,
@@ -8,6 +8,29 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+
+function Test-TcpPort {
+    param([string]$HostName, [int]$Port, [int]$TimeoutMs = 1500)
+    $client = [System.Net.Sockets.TcpClient]::new()
+    try {
+        $task = $client.ConnectAsync($HostName, $Port)
+        return $task.Wait($TimeoutMs) -and $client.Connected
+    } catch {
+        return $false
+    } finally {
+        $client.Dispose()
+    }
+}
+
+# The laptop's Internet Wi-Fi may change, but the Mobile Hotspot LAN remains
+# 192.168.137.0/24. Prefer mDNS and fall back to the Pi's reserved hotspot IP.
+# This also avoids keeping an obsolete DHCP address in the launch command.
+$candidates = if ($PiHost) { @($PiHost) } else { @("192.168.137.227", "raspberrypi.local") }
+$PiHost = $candidates | Where-Object { Test-TcpPort $_ 22 } | Select-Object -First 1
+if (-not $PiHost) {
+    throw "Khong tim thay Raspberry Pi. Hay bat Mobile Hotspot 'ESPTEST' va doi Pi ket noi lai, sau do chay lai lenh."
+}
+
 $serverBaseUrl = "http://${PiHost}:3000"
 $dashboardUrl = "${serverBaseUrl}/login.html"
 $healthUrl = "${serverBaseUrl}/healthz"
@@ -53,7 +76,7 @@ do {
     } catch {
         $webReady = $false
     }
-    $tcpReady = Test-NetConnection $PiHost -Port 5000 -InformationLevel Quiet -WarningAction SilentlyContinue
+    $tcpReady = Test-TcpPort $PiHost 5000
     if (-not ($webReady -and $tcpReady)) {
         Start-Sleep -Seconds 1
     }

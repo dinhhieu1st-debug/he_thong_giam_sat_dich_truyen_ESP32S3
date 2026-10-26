@@ -18,8 +18,25 @@ public static class BedEndpoints
          * other two more than they need. */
         var group = app.MapGroup("/api/beds");
 
-        group.MapGet("/", (BedStateStore store) =>
-            Results.Ok(store.GetAll().OrderBy(b => b.BedId).Select(BedDto.From)))
+        group.MapGet("/", async (HttpContext context, BedStateStore store) =>
+        {
+            /* Materialize and serialize before writing the response. Besides
+             * taking a consistent snapshot while telemetry keeps updating,
+             * Results.Bytes supplies Content-Length. Some Windows hotspot /
+             * browser combinations were receiving the 200 headers for the
+             * previous lazy, chunked response but waiting forever for its body,
+             * leaving a convincing zero-bed dashboard. */
+            var beds = store.GetAll()
+                .OrderBy(b => b.BedId)
+                .Select(BedDto.From)
+                .ToArray();
+            var payload = JsonSerializer.SerializeToUtf8Bytes(beds,
+                new JsonSerializerOptions(JsonSerializerDefaults.Web));
+            context.Response.StatusCode = StatusCodes.Status200OK;
+            context.Response.ContentType = "application/json; charset=utf-8";
+            context.Response.ContentLength = payload.Length;
+            await context.Response.Body.WriteAsync(payload, context.RequestAborted);
+        })
             .RequireAuthorization(Capabilities.ViewWard);
 
         /* The bed DIRECTORY: which beds exist, in which room, with which

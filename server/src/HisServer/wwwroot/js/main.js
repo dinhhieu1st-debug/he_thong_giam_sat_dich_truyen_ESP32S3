@@ -123,6 +123,7 @@ const AppRoute = (() => {
    * has already redirected to the login page. */
   const me = await Session.load();
   if (!me) return;
+  window.reportUiDiagnostic?.("session-loaded", `${me.username}:${(me.capabilities || []).join(",")}`);
 
   /* An administrator-issued password is not one the owner has chosen. This
    * has to happen before ANYTHING else loads - the ward grid, alerts and the
@@ -139,30 +140,11 @@ const AppRoute = (() => {
   document.getElementById("logoutBtn")?.addEventListener("click", () => Session.logout());
   NotificationHistory.init();
 
-  /* Bed data comes from one of two endpoints depending on the role: the full
-   * one with vitals for the ward, or the directory (identifiers and rooms
-   * only) for the technician assigning devices. Asking for the wrong one is a
-   * 403, not a silent empty screen. */
-  try {
-    if (Session.can(Session.CAP.viewWard)) {
-      State.setBeds(await Api.getBeds());
-    } else if (Session.can(Session.CAP.viewBedDirectory)) {
-      const directory = await Api.getBedDirectory();
-      State.setBeds(directory.map((b) => ({ bedId: b.bedId, room: b.room, status: "Unknown" })));
-    }
-  } catch (err) {
-    console.error("Failed to load initial bed data:", err);
-    // A silent console.error here used to leave the whole ward view blank
-    // with no clue why - the tab modules below still init() and render an
-    // empty grid, which reads exactly like "no beds exist" instead of "the
-    // request failed". Surface it, and say what to do about it.
-    UiUtils.toast("Could not load bed data — check your connection and reload the page.", true);
-  }
-
   /* Ward modules only exist for roles that can see the ward - their DOM is
    * removed for everyone else, and initialising them would throw on the first
    * missing element. */
   if (Session.can(Session.CAP.viewWard)) {
+    window.reportUiDiagnostic?.("ward-init", `beds=${State.beds.size}`);
     DashboardTab.init();
     BedsTab.init();
     AlertsTab.init();
@@ -175,6 +157,33 @@ const AppRoute = (() => {
   // Last, so the tab modules exist by the time it can open a bed. Clinical
   // alarms are for clinical roles: a technician has no way to act on one.
   if (Session.can(Session.CAP.viewWard)) CriticalAlarm.init();
+
+  /* The live channel must not wait for the REST snapshot. If an HTTP response
+   * stalls, incoming ESP32 readings can still populate every open console. */
+  void MonitoringHub.start();
+
+  async function refreshInitialBeds(attempt = 1) {
+    try {
+      if (Session.can(Session.CAP.viewWard)) {
+        const initialBeds = await Api.getBeds();
+        State.setBeds(initialBeds);
+        window.reportUiDiagnostic?.("beds-loaded", `count=${initialBeds.length};attempt=${attempt}`);
+      } else if (Session.can(Session.CAP.viewBedDirectory)) {
+        const directory = await Api.getBedDirectory();
+        State.setBeds(directory.map((b) => ({ bedId: b.bedId, room: b.room, status: "Unknown" })));
+      }
+    } catch (err) {
+      console.error("Failed to load initial bed data:", err);
+      if (attempt === 1) {
+        UiUtils.toast("Chưa đồng bộ được danh sách giường; dữ liệu trực tiếp vẫn đang tự kết nối.", true);
+      }
+      if (attempt < 5) {
+        setTimeout(() => refreshInitialBeds(attempt + 1), Math.min(15000, attempt * 3000));
+      }
+    }
+  }
+
+  void refreshInitialBeds();
 
   // Restore a refresh/deep-link when the role is allowed to see it; otherwise
   // land on the first tab this role can actually use.
@@ -203,5 +212,4 @@ const AppRoute = (() => {
     }
   });
 
-  await MonitoringHub.start();
 })();
