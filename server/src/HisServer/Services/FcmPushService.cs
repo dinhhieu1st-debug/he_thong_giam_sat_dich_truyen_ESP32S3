@@ -12,7 +12,7 @@ public sealed class FirebaseOptions
 {
     public string ProjectId { get; set; } = string.Empty;
 
-    /// <summary>Path to the Firebase service-account JSON file (also settable via FPT_FIREBASE_SERVICE_ACCOUNT).</summary>
+    /// <summary>Path to the Firebase service-account JSON file.</summary>
     public string ServiceAccountPath { get; set; } = string.Empty;
 }
 
@@ -188,7 +188,9 @@ public sealed class FcmPushService
 
     private string ResolveServiceAccountPath()
     {
-        var configured = Environment.GetEnvironmentVariable("FPT_FIREBASE_SERVICE_ACCOUNT");
+        var configured = Environment.GetEnvironmentVariable("DRIP_MONITOR_FIREBASE_SERVICE_ACCOUNT")
+            // Backward compatibility for existing Raspberry Pi deployments.
+            ?? Environment.GetEnvironmentVariable("FPT_FIREBASE_SERVICE_ACCOUNT");
         if (!string.IsNullOrWhiteSpace(configured))
         {
             return configured;

@@ -79,7 +79,7 @@ public sealed class OtaImageStore
 
         /* The 32-byte human-readable string the image was built with. Shown in
          * the UI because "4169 / type 0 / version 2" tells a technician far
-         * less than "ICTU SmartIV-Sensor v2" about what they are about to
+         * less than a product-specific image name about what they are about to
          * push onto a bed. */
         var headerText = System.Text.Encoding.ASCII
             .GetString(data[20..52])

@@ -306,25 +306,6 @@ public static class VitalsStatusEvaluator
     {
         var causes = new List<(string Type, string Text)>();
 
-        // Hard limits can raise FinalAlertLevel on the very first bad frame,
-        // before the three-frame AI vote has caught up. Always describe the
-        // raw clinical cause first so the first (and often only) persisted
-        // transition is actionable rather than a generic "level 3" message.
-        if (reading.Spo2Signal && reading.Spo2 < CriticalSpo2)
-        {
-            causes.Add(("SPO2_LOW_CRITICAL", $"SpO₂ thấp nguy cấp: {reading.Spo2}%"));
-        }
-        else if (reading.Spo2Signal && reading.Spo2 < WarningSpo2)
-        {
-            causes.Add(("SPO2_LOW", $"SpO₂ thấp: {reading.Spo2}%"));
-        }
-        if (reading.HeartRateSignal
-            && (reading.HeartRate < LowHeartRate || reading.HeartRate > HighHeartRate))
-        {
-            var direction = reading.HeartRate < LowHeartRate ? "thấp" : "cao";
-            causes.Add(("HEART_RATE_ABNORMAL", $"Nhịp tim {direction}: {reading.HeartRate} bpm"));
-        }
-
         if (HasLostSignal(reading))
         {
             causes.Add(("SENSOR_DISCONNECTED", $"Mất tín hiệu từ: {DescribeLostChannels(reading)} (mất nhịp tim / SpO₂)"));
@@ -422,12 +403,12 @@ public static class VitalsStatusEvaluator
     private static string DescribeLineState(BedReading reading) => reading.LineState switch
     {
         2 => "Đường truyền bị tắc — giọt chậm và khối lượng túi không giảm",
-        3 => "Chảy tự do — tốc độ giọt nhanh hơn nhiều so với chỉ định",
+        3 => "Chảy tự do — túi dịch cạn nhanh hơn nhiều so với chỉ định",
         4 => "Lỗi cảm biến giọt — vẫn đếm giọt nhưng khối lượng túi không thay đổi",
-        5 => "Không phát hiện khối lượng trên cân",
+        5 => "Túi dịch đã hết",
         1 => reading.RemainingMin is int min
-             ? $"Khối lượng dịch còn lại ước tính đủ khoảng {min} phút"
-             : "Khối lượng dịch đang giảm",
+             ? $"Túi dịch sắp hết — còn khoảng {min} phút"
+             : "Túi dịch sắp hết",
         _ => "Cần kiểm tra đường truyền dịch — sinh hiệu bệnh nhân bình thường",
     };
 

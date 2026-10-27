@@ -277,6 +277,14 @@ const UiUtils = (() => {
         + `${difference > 0 ? "higher" : "lower"} by ${Math.abs(difference)} dpm (${percent.toFixed(1)}%)`;
     }
 
+    function baselineDetail(value, baseline, unit) {
+      if (value == null || baseline == null || Number(baseline) === 0) return null;
+      const difference = Number(value) - Number(baseline);
+      const percent = Math.abs(difference) * 100 / Math.abs(Number(baseline));
+      return `Compared with baseline ${baseline}${unit}: ${difference === 0 ? "no deviation"
+        : `${difference > 0 ? "higher" : "lower"} by ${Math.abs(difference)}${unit} (${percent.toFixed(1)}%)`}`;
+    }
+
     // Alert levels are verdicts received from the device/server. The UI only
     // explains those verdicts and never calculates or changes their severity.
     const vitalsLevel = [1, 2, 3].includes(Number(bed.vitalsLevel)) ? Number(bed.vitalsLevel) : null;
@@ -297,7 +305,7 @@ const UiUtils = (() => {
       if (!bed.spo2Signal) lost.push("SpO2");
       causes.push({
         type: "patient", level: 3, sensor: "MAX30102", channel: lost.join(" / "),
-        reason: "Mất kết nối cảm biến; hệ thống không nhận được số đo hợp lệ",
+        reason: "Sensor signal is OFF / disconnected; no valid measurement is reaching the AI",
         value: "--", signal: "OFF"
       });
     }
@@ -306,9 +314,9 @@ const UiUtils = (() => {
       const evaluatedSpo2 = bed.aiInputSpo2 != null ? Number(bed.aiInputSpo2) : bed.spo2;
       causes.push({
         type: "patient", level: vitalsLevel, sensor: "MAX30102", channel: "SpO2",
-        reason: "SpO₂ nằm ngoài ngưỡng an toàn cố định",
+        reason: "AI-evaluated SpO2 is outside the accepted limit or learned baseline",
         value: evaluatedSpo2 != null ? `${evaluatedSpo2}%` : "--",
-        threshold: "cảnh báo dưới 94%; nguy cấp dưới 85%",
+        threshold: "below 90% or at least 15% from learned baseline",
         comparison: inputDetail(evaluatedSpo2, bed.spo2, "%", true)
       });
     }
@@ -316,21 +324,25 @@ const UiUtils = (() => {
     if (patientActive && bed.heartRateAbnormal && bed.heartRateSignal) {
       const evaluatedHeartRate = bed.aiInputHeartRate != null
         ? Number(bed.aiInputHeartRate) : bed.heartRate;
-      const reason = evaluatedHeartRate > 120
-        ? "Nhịp tim cao hơn ngưỡng an toàn"
-        : "Nhịp tim thấp hơn ngưỡng an toàn";
+      let reason = "Heart rate differs from the learned baseline";
+      if (evaluatedHeartRate != null && bed.hrBaselineBpm != null) {
+        if (evaluatedHeartRate > bed.hrBaselineBpm) reason = "AI-evaluated heart rate is higher than the learned baseline";
+        else if (evaluatedHeartRate < bed.hrBaselineBpm) reason = "AI-evaluated heart rate is lower than the learned baseline";
+      }
       causes.push({
         type: "patient", level: vitalsLevel, sensor: "MAX30102", channel: "Heart rate", reason,
         value: evaluatedHeartRate != null ? `${evaluatedHeartRate} bpm` : "--",
-        threshold: "cảnh báo dưới 50 hoặc trên 120; nguy cấp dưới 40 hoặc trên 150",
-        comparison: inputDetail(evaluatedHeartRate, bed.heartRate, " nhịp/phút")
+        baseline: bed.hrBaselineBpm != null ? `${bed.hrBaselineBpm} bpm` : null,
+        threshold: "below 45, above 150, or at least 15% from baseline",
+        comparison: inputDetail(evaluatedHeartRate, bed.heartRate, " bpm"),
+        baselineComparison: baselineDetail(evaluatedHeartRate, bed.hrBaselineBpm, " bpm")
       });
     }
 
     if (patientActive && !bed.spo2Low && !bed.heartRateAbnormal && bed.heartRateSignal && bed.spo2Signal) {
       causes.push({
         type: "patient", level: vitalsLevel, sensor: "MAX30102", channel: "HR / SpO2",
-        reason: "Mô hình sinh hiệu phát hiện tổ hợp bất thường",
+        reason: "Vitals Decision Tree reported an abnormal combined pattern",
         value: `${bed.aiInputHeartRate ?? "--"} bpm / ${bed.aiInputSpo2 ?? "--"}%`,
         comparison: `Raw sensor ${bed.heartRate ?? "--"} bpm / ${bed.spo2 ?? "--"}%`
       });
@@ -341,24 +353,25 @@ const UiUtils = (() => {
     if (lineActive || (bed.lineBlocked && !deviceJudgedLine)) {
       const measured = bed.dropsPerMin;
       const target = bed.targetDropsPerMin;
-      let reason = "Cần kiểm tra đường truyền dịch";
+      let reason = "Infusion line needs checking";
       if (measured != null && target != null && target > 0 && measured !== target) {
-        reason = measured > target ? "Tốc độ giọt quá nhanh" : "Tốc độ giọt quá chậm";
+        reason = measured > target ? "Drop rate too fast" : "Drop rate too slow";
       }
-      if (bed.lineState === 2) reason = "Tắc hoặc gập dây truyền";
-      else if (bed.lineState === 3) reason = "Chảy tự do; tốc độ giọt quá nhanh";
-      else if (bed.lineState === 4) reason = "Lỗi cảm biến quang đếm giọt";
-      else if (measured === 0) reason = "Không phát hiện giọt; dòng truyền đã dừng";
+      if (bed.lineState === 2) reason = "Occlusion / blocked tube";
+      else if (bed.lineState === 3) reason = "Free flow / drops dangerously fast";
+      else if (bed.lineState === 5) reason = "IV bag empty";
+      else if (bed.lineState === 4) reason = "Photodiode drop sensor fault";
+      else if (measured === 0) reason = "No drops detected / infusion flow stopped";
       causes.push({
         type: "line", level: dripLevel,
-        sensor: "Cảm biến quang đếm giọt",
-        channel: "Tốc độ giọt", reason,
+        sensor: "Photodiode drop sensor",
+        channel: "Drop rate", reason,
         value: measured != null ? `${measured} dpm` : "--",
         target: target != null ? `${target} dpm` : "--",
         comparison: targetDetail(measured, target),
         weight: bed.remainingMl != null ? `${bed.remainingMl} ml remaining`
           : (bed.weightG != null ? `${bed.weightG} g on load cell` : null),
-        signal: bed.dripRateSignal ? "CÓ" : "MẤT TÍN HIỆU CẢM BIẾN GIỌT"
+        signal: bed.dripRateSignal ? "ON" : "OFF / no drop-sensor signal"
       });
     }
 

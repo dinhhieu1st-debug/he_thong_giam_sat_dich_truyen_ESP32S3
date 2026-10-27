@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Đăng nhập · HIS Server</title>
+<title>Đăng nhập · Giám sát nhỏ giọt ESP32</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%232470c8'/%3E%3Crect x='4' y='11' width='16' height='7' rx='1.3' fill='white'/%3E%3Cpath d='M4 11V9a2 2 0 0 1 2-2h4' stroke='white' stroke-width='1.6' fill='none'/%3E%3C/svg%3E">
 <script>
   // Same FOUC guard as index.html - see that file's comment.
@@ -62,10 +62,6 @@
   .login-hint { margin-top: 16px; font-size: 11.5px; color: var(--text-dim); line-height: 1.5; }
   .login-theme-toggle { position: absolute; top: 20px; right: 20px; }
 
-  /* Text-only for now: no logo image files for ICTU/FPT are
-     in the repo yet (third-party marks - not something to draw from
-     memory). Swap each badge's text for an <img> once real files exist,
-     without needing to touch the layout around them. */
   .login-footer {
     width: 100%; max-width: 380px; margin-top: 18px;
     text-align: center; color: var(--text-dim); font-size: 11.5px;
@@ -89,8 +85,8 @@
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="8" rx="1.5"></rect><path d="M3 11v-2a2 2 0 0 1 2-2h5"></path><circle cx="7.5" cy="8.5" r="1"></circle></svg>
       </div>
       <div>
-        <div class="login-title">HIS Server</div>
-        <div class="login-sub">Giám sát truyền dịch</div>
+        <div class="login-title">ESP32 Drip Monitor</div>
+        <div class="login-sub">Hệ thống giám sát nhỏ giọt</div>
       </div>
     </div>
 
@@ -115,11 +111,7 @@
   </form>
 
   <div class="login-footer">
-    <div class="login-footer-orgs">
-      <span class="login-org-badge">ICTU</span>
-      <span class="login-org-badge">FPT</span>
-    </div>
-    <div>Phát triển bởi nhóm ICTU</div>
+    <div>Hệ thống giám sát nhỏ giọt trên ESP32-S3</div>
   </div>
 </div>
 <script src="js/login.js"></script>

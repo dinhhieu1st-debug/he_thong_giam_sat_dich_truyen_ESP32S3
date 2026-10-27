@@ -37,7 +37,7 @@ uint8_t tareSamples;
 uint32_t tareReadyAt, lastTareSample;
 bool startupTare;
 
-#ifdef SMART_IV_SIMULATION
+#ifdef DRIP_MONITOR_SIMULATION
 enum class SimScenario : uint8_t { Normal, Slow, Blocked, FreeFlow, Spo2Low, NoFinger, SensorFault };
 SimScenario simScenario=SimScenario::Normal;
 uint32_t simNextDropMs,simLastNoiseMs;
@@ -98,7 +98,7 @@ void processVitalsFrame(int h,int o,uint32_t now){
 SensorManager sensors;
 
 void SensorManager::begin() {
-#ifdef SMART_IV_SIMULATION
+#ifdef DRIP_MONITOR_SIMULATION
   maxReady=scaleReady=scaleTared=true;
   dropSensor.beginSimulation();
   state.vitalsSensorConnected=true;
@@ -133,7 +133,7 @@ void SensorManager::begin() {
 }
 
 bool SensorManager::tare() {
-#ifdef SMART_IV_SIMULATION
+#ifdef DRIP_MONITOR_SIMULATION
   simWeightKg=1.000f;state.weightKg=simWeightKg;state.tareJustCompleted=true;state.tareEventCount++;return true;
 #endif
   if(!scaleReady)return false;
@@ -143,7 +143,7 @@ bool SensorManager::tare() {
 
 void SensorManager::update() {
   uint32_t now=millis();
-#ifdef SMART_IV_SIMULATION
+#ifdef DRIP_MONITOR_SIMULATION
   uint16_t dpm=state.targetDropsPerMinute?state.targetDropsPerMinute:20;
   if(simScenario==SimScenario::Slow)dpm=max<uint16_t>(1,dpm/2);
   else if(simScenario==SimScenario::Blocked)dpm=0;
@@ -182,12 +182,12 @@ void SensorManager::update() {
   if(state.monitoring)state.dropTrainingSamples=min<uint8_t>(20,dropSensor.intervalCount());
   else state.dropTrainingSamples=0;
   if(millis()-lastSample<Config::SENSOR_SAMPLE_MS)return;lastSample=millis();
-  #ifndef SMART_IV_SIMULATION
+  #ifndef DRIP_MONITOR_SIMULATION
   if(!maxReady&&millis()-lastMaxProbe>=2000){lastMaxProbe=millis();maxReady=addressPresent(Config::MAX30102_ADDRESS);if(maxReady){max30102.sensorStartCollect();lastMaxStart=millis();}}
   #endif
   if(maxReady&&now-lastVitalsPoll>=VITALS_FRAME_MS){
     lastVitalsPoll=now;
-#ifdef SMART_IV_SIMULATION
+#ifdef DRIP_MONITOR_SIMULATION
     int h=78+(int)(esp_random()%5)-2,o=98;
     if(simScenario==SimScenario::Spo2Low)o=83+(esp_random()%2);
     if(simScenario==SimScenario::NoFinger){h=-1;o=-1;}
@@ -201,7 +201,7 @@ void SensorManager::update() {
 #endif
   }
   state.vitalsSensorConnected=maxReady;
-#ifndef SMART_IV_SIMULATION
+#ifndef DRIP_MONITOR_SIMULATION
   if(!scaleReady&&now-lastScaleProbe>=2000){lastScaleProbe=now;if(scale.wait_ready_timeout(10)){scaleReady=true;startupTare=true;tareReadyAt=max<uint32_t>(now+1500,10000);state.tareInProgress=true;}}
   if(state.tareInProgress){
     if((int32_t)(tareReadyAt-now)>0){state.tareSecondsRemaining=(uint8_t)((tareReadyAt-now+999)/1000);}
@@ -227,7 +227,7 @@ void SensorManager::update() {
 }
 
 bool SensorManager::setSimulationScenario(const char *name){
-#ifdef SMART_IV_SIMULATION
+#ifdef DRIP_MONITOR_SIMULATION
   if(!name)return false;
   String s(name);s.trim();s.toUpperCase();
   if(s=="NORMAL")simScenario=SimScenario::Normal;
@@ -248,7 +248,7 @@ bool SensorManager::setSimulationScenario(const char *name){
 }
 
 const char *SensorManager::simulationScenario() const{
-#ifdef SMART_IV_SIMULATION
+#ifdef DRIP_MONITOR_SIMULATION
   static const char *names[]={"NORMAL","SLOW","BLOCKED","FREEFLOW","SPO2_LOW","NO_FINGER","SENSOR_FAULT"};
   return names[(uint8_t)simScenario];
 #else

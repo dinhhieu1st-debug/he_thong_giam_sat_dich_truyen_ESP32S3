@@ -62,7 +62,7 @@ if ($LASTEXITCODE -ne 0) {
     throw "Khong khoi dong duoc dich vu tren Pi:`n$($serviceStatus -join [Environment]::NewLine)"
 }
 
-Write-Host "[2/4] MariaDB va HIS Server dang active." -ForegroundColor Green
+Write-Host "[2/4] MariaDB va may chu giam sat dang hoat dong." -ForegroundColor Green
 
 Write-Host "[3/4] Dang cho cong 3000 va 5000..." -ForegroundColor Cyan
 $deadline = [DateTime]::UtcNow.AddSeconds(30)
@@ -88,7 +88,7 @@ if (-not ($webReady -and $tcpReady)) {
     throw "Server chua san sang sau 30 giay.`n$($logs -join [Environment]::NewLine)"
 }
 
-Write-Host "[4/4] Smart IV da san sang:" -ForegroundColor Green
+Write-Host "[4/4] He thong giam sat nho giot ESP32 da san sang:" -ForegroundColor Green
 Write-Host "      Dashboard : $dashboardUrl"
 Write-Host "      Web health: OK"
 Write-Host "      ESP32 TCP  : ${PiHost}:5000"

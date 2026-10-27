@@ -2,6 +2,15 @@
 #include <Arduino.h>
 #include "wifi_config.h"
 
+// Tương thích với wifi_config.h của các thiết bị đã triển khai trước đây.
+// Cấu hình mới nên dùng tên MONITORING_SERVER_*.
+#if !defined(MONITORING_SERVER_HOST) && defined(HIS_SERVER_HOST)
+#define MONITORING_SERVER_HOST HIS_SERVER_HOST
+#endif
+#if !defined(MONITORING_SERVER_PORT) && defined(HIS_SERVER_PORT)
+#define MONITORING_SERVER_PORT HIS_SERVER_PORT
+#endif
+
 namespace Config {
 constexpr uint8_t SDA_PIN = 8;
 constexpr uint8_t SCL_PIN = 9;

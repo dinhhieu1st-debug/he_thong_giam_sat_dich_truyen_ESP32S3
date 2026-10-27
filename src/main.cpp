@@ -75,7 +75,7 @@ void processSerialTestCommand(){
     if(c=='\n'){
       line.trim();
       if(line.startsWith("SIM ")){
-#ifdef SMART_IV_SIMULATION
+#ifdef DRIP_MONITOR_SIMULATION
         bool ok=sensors.setSimulationScenario(line.substring(4).c_str());
         Serial.printf("[SIM] command %s; active=%s\n",ok?"OK":"INVALID",sensors.simulationScenario());
 #else
@@ -101,6 +101,6 @@ void processSerialTestCommand(){
 }
 }
 
-void setup(){Serial.begin(115200);delay(500);state.operatingMode=OperatingMode::BOOT;releaseI2cBus();Wire.begin(Config::SDA_PIN,Config::SCL_PIN);Wire.setClock(Config::I2C_CLOCK_HZ);Wire.setTimeOut(150);logI2cElectricalState();oled.begin();sensors.begin();if(state.vitalsSensorConnected)delay(4000);controlCommands.begin();alertEngine.begin();communication.begin();xTaskCreatePinnedToCore(communicationTask,"communication",6144,nullptr,1,nullptr,0);enableLoopWDT();state.operatingMode=OperatingMode::SELF_TEST;Serial.printf("Smart IV ESP32-S3 ready; reset_reason=%d (real sensors, no fake data).\n",(int)esp_reset_reason());}
+void setup(){Serial.begin(115200);delay(500);state.operatingMode=OperatingMode::BOOT;releaseI2cBus();Wire.begin(Config::SDA_PIN,Config::SCL_PIN);Wire.setClock(Config::I2C_CLOCK_HZ);Wire.setTimeOut(150);logI2cElectricalState();oled.begin();sensors.begin();if(state.vitalsSensorConnected)delay(4000);controlCommands.begin();alertEngine.begin();communication.begin();xTaskCreatePinnedToCore(communicationTask,"communication",6144,nullptr,1,nullptr,0);enableLoopWDT();state.operatingMode=OperatingMode::SELF_TEST;Serial.printf("ESP32-S3 drip monitoring ready; reset_reason=%d (real sensors, no fake data).\n",(int)esp_reset_reason());}
 void loop(){processSerialTestCommand();controlCommands.process();sensors.update();alertEngine.update();oled.update();delay(1);}
 

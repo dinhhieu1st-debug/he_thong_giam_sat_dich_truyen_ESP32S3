@@ -9,7 +9,6 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
-using System.Text.Json;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -161,40 +160,17 @@ app.UseForwardedHeaders();
 app.UseCors();
 app.UseAuthentication();
 
-/* Keep a small audit trail for console bootstrap failures. It deliberately
- * records only path, status and authenticated user name: no query string,
- * cookies, request body or clinical response data. This makes an inert
- * browser distinguishable from an empty ward when diagnosing it on the Pi. */
-app.Use(async (context, next) =>
-{
-    await next();
-    var path = context.Request.Path.Value ?? string.Empty;
-    if (path.Equals("/api/auth/me", StringComparison.OrdinalIgnoreCase)
-        || path.Equals("/api/beds", StringComparison.OrdinalIgnoreCase)
-        || path.Equals("/ward-data", StringComparison.OrdinalIgnoreCase)
-        || path.StartsWith("/hubs/monitoring", StringComparison.OrdinalIgnoreCase)
-        || (path.StartsWith("/js/", StringComparison.OrdinalIgnoreCase)
-            && context.Response.StatusCode >= 400))
-    {
-        app.Logger.LogInformation("Console request {Method} {Path} -> {Status}; user={User}",
-            context.Request.Method, path, context.Response.StatusCode,
-            context.User.Identity?.Name ?? "anonymous");
-    }
-});
-
 /* Static files are served by middleware that runs before endpoint routing, so
- * the authorization above does not cover them. Keep the HTML console behind
- * authentication, but allow the non-clinical JS bundles to load. This is
- * important when a browser has a cached index.html after its session expires:
- * session.js must still run, receive 401 from /api/auth/me and redirect to the
- * login page. Blocking the bundle instead leaves a convincing but inert
- * dashboard with every counter stuck at zero. */
+ * the authorization above does not cover them: without this, the whole console
+ * HTML/JS is readable while signed out. The page shell alone leaks no patient
+ * data, but it is confusing to land on a dashboard that then fails every API
+ * call, so unauthenticated navigation goes to the login page instead. */
 app.Use(async (context, next) =>
 {
     var path = context.Request.Path.Value ?? "/";
     var isPublic = path.StartsWith("/login", StringComparison.OrdinalIgnoreCase)
                    || path.StartsWith("/css/", StringComparison.OrdinalIgnoreCase)
-                   || path.StartsWith("/js/", StringComparison.OrdinalIgnoreCase)
+                   || path.StartsWith("/js/login.js", StringComparison.OrdinalIgnoreCase)
                    || path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase)
                    || path.StartsWith("/healthz", StringComparison.OrdinalIgnoreCase)
                    || path.StartsWith("/hubs/", StringComparison.OrdinalIgnoreCase);
@@ -223,13 +199,7 @@ app.UseStaticFiles(new StaticFileOptions
 {
     OnPrepareResponse = ctx =>
     {
-        /* Never keep an authenticated HTML shell. Assets may be revalidated,
-         * but an old index page must not survive a server restart or network
-         * change and masquerade as a working zero-bed dashboard. */
-        ctx.Context.Response.Headers.CacheControl =
-            ctx.File.Name.EndsWith(".html", StringComparison.OrdinalIgnoreCase)
-                ? "no-store"
-                : "no-cache, must-revalidate";
+        ctx.Context.Response.Headers.CacheControl = "no-cache, must-revalidate";
     }
 });
 
@@ -237,33 +207,6 @@ app.UseRouting();
 app.UseAuthorization();
 
 app.MapGet("/healthz", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
-app.MapGet("/healthz/beds", (HttpContext context, BedStateStore store) =>
-{
-    if (context.Connection.RemoteIpAddress is not { } address
-        || !System.Net.IPAddress.IsLoopback(address))
-        return Results.NotFound();
-
-    return Results.Ok(store.GetAll().OrderBy(b => b.BedId).Select(BedDto.From));
-}).AllowAnonymous();
-app.MapGet("/ward-data", async (HttpContext context, BedStateStore store) =>
-{
-    var beds = store.GetAll().OrderBy(b => b.BedId).Select(BedDto.From).ToArray();
-    var payload = JsonSerializer.SerializeToUtf8Bytes(beds,
-        new JsonSerializerOptions(JsonSerializerDefaults.Web));
-    context.Response.StatusCode = StatusCodes.Status200OK;
-    context.Response.ContentType = "application/json; charset=utf-8";
-    context.Response.ContentLength = payload.Length;
-    await context.Response.Body.WriteAsync(payload, context.RequestAborted);
-}).RequireAuthorization(Capabilities.ViewWard);
-app.MapPost("/api/client-diagnostics", (JsonElement report, HttpContext context) =>
-{
-    var stage = report.TryGetProperty("stage", out var s) ? s.GetString() : "unknown";
-    var detail = report.TryGetProperty("detail", out var d) ? d.GetString() : string.Empty;
-    if (detail?.Length > 512) detail = detail[..512];
-    app.Logger.LogWarning("Browser diagnostic stage={Stage}; detail={Detail}; user={User}",
-        stage, detail, context.User.Identity?.Name ?? "anonymous");
-    return Results.Ok();
-}).RequireAuthorization();
 /* Any signed-in user may connect; WHAT they receive is decided by the
  * capability groups the hub puts them in (see MonitoringHub). Requiring
  * ward.view here would have cut technicians off from device and fault events

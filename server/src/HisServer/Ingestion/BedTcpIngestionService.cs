@@ -1,7 +1,5 @@
 using System.Net;
 using System.Net.Sockets;
-using System.Collections.Concurrent;
-using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using HisServer.Data;
@@ -27,12 +25,6 @@ public sealed class TcpOptions
 /// </summary>
 public sealed class BedTcpIngestionService : BackgroundService
 {
-    private const int MaxTelemetryLineChars = 8192;
-    private static readonly long MinReadingTicks = Stopwatch.Frequency / 10; // 10 Hz/bed max
-    private readonly ConcurrentDictionary<string, long> lastAcceptedReading =
-        new(StringComparer.OrdinalIgnoreCase);
-    private long lastInvalidLogTicks;
-    private int suppressedInvalidLines;
     private readonly BedStateStore bedStateStore;
     private readonly BedRepository bedRepository;
     private readonly VitalSampleRepository vitalSampleRepository;
@@ -179,12 +171,6 @@ public sealed class BedTcpIngestionService : BackgroundService
                         continue;
                     }
 
-                    if (line.Length > MaxTelemetryLineChars)
-                    {
-                        LogInvalidLine("oversized telemetry line", null);
-                        continue;
-                    }
-
                     try
                     {
                         /* A gateway sends two kinds of line on this socket.
@@ -206,20 +192,12 @@ public sealed class BedTcpIngestionService : BackgroundService
                             connectionRegistry.Register(reading.BedId, stream);
                         }
 
-                        var tick = Stopwatch.GetTimestamp();
-                        if (lastAcceptedReading.TryGetValue(reading.BedId, out var previousTick)
-                            && tick - previousTick < MinReadingTicks)
-                        {
-                            continue; // coalesce bursts before DB + SignalR work
-                        }
-                        lastAcceptedReading[reading.BedId] = tick;
-
                         await ProcessReadingAsync(reading, cancellationToken);
                         await UpdateDeviceHealthAsync(reading, cancellationToken);
                     }
                     catch (Exception ex)
                     {
-                        LogInvalidLine(line, ex);
+                        logger.LogWarning(ex, "Invalid bed data line received: {Line}", line);
                     }
                 }
             }
@@ -231,22 +209,6 @@ public sealed class BedTcpIngestionService : BackgroundService
                 connectionRegistry.Unregister(bedId);
             }
         }
-    }
-
-    private void LogInvalidLine(string line, Exception? exception)
-    {
-        var now=Stopwatch.GetTimestamp();
-        var previous=Interlocked.Read(ref lastInvalidLogTicks);
-        if (now-previous < Stopwatch.Frequency*5)
-        {
-            Interlocked.Increment(ref suppressedInvalidLines);
-            return;
-        }
-        Interlocked.Exchange(ref lastInvalidLogTicks,now);
-        var suppressed=Interlocked.Exchange(ref suppressedInvalidLines,0);
-        var preview=line.Length<=240?line:line[..240]+"…";
-        logger.LogWarning("Invalid bed data ignored ({Reason}); suppressed {Suppressed} similar line(s): {Preview}",
-            exception?.GetType().Name ?? "validation",suppressed,preview);
     }
 
     /// <summary>
@@ -265,10 +227,6 @@ public sealed class BedTcpIngestionService : BackgroundService
         try
         {
             using var document = JsonDocument.Parse(line);
-            if (document.RootElement.ValueKind != JsonValueKind.Object)
-            {
-                return false;
-            }
             if (!document.RootElement.TryGetProperty("type", out var typeElement))
             {
                 return false;
@@ -856,8 +814,7 @@ public sealed class BedTcpIngestionService : BackgroundService
             await vitalSampleRepository.SaveAsync(reading, bed.DeviceId, status, cancellationToken);
         }
 
-        if (AlertTransitionTracker.ShouldRaiseAlert(
-                previousStatus, status, previousBed?.StatusBeforeOffline))
+        if (AlertTransitionTracker.ShouldRaiseAlert(previousStatus, status))
         {
             var alertId = await alertRepository.InsertAsync(new AlertRecord
             {

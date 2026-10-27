@@ -113,13 +113,13 @@ public sealed record BedReading(
     /// of a write, not a measurement.</summary>
     int? VitalsTestMode = null,
 
-    /// <summary>SpO2 below the fixed safe threshold. From the
+    /// <summary>SpO2 below 90, or 15% off this patient's own baseline. From the
     /// firmware's alarm bitmap. Taken alongside LineBlocked and AeAlarm, which
     /// come from the same bitmap - reading two of the five cause bits and
     /// dropping the two most clinically direct ones left the console able to
     /// say a bed was in alarm without saying which vital caused it.</summary>
     bool Spo2Low = false,
-    /// <summary>Heart rate outside the fixed safe threshold.
+    /// <summary>Heart rate outside 45..150, or 15% off this patient's baseline.
     /// Same bitmap, same reasoning as Spo2Low.</summary>
     bool HeartRateAbnormal = false,
     /// <summary>The most recent measured gap between two drops, in ms.

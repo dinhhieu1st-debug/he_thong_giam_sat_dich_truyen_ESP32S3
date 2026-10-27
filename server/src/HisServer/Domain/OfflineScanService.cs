@@ -78,7 +78,6 @@ public sealed class OfflineScanService : BackgroundService
                      * once it is out of contact it cannot stand behind it. */
                     var updated = bedStateStore.Upsert(bed.BedId, state =>
                     {
-                        state.StatusBeforeOffline = state.Status;
                         state.Status = BedStatus.Offline;
 
                         state.HeartRateSignal = false;

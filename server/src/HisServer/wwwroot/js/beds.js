@@ -111,14 +111,14 @@ const BedsTab = (() => {
       const key = `${bed.bedId}:tare:${bed.lastUpdated}`;
       if (!shownEventKeys.has(key)) {
         shownEventKeys.add(key);
-        UiUtils.toast(`${bed.bedId}: đã trừ bì cảm biến cân, giá trị hiện tại là 0 g`);
+        UiUtils.toast(`${bed.bedId}: loadcell tare complete - scale is at 0g`);
       }
     }
     if (bed.hrBaselineJustCompleted) {
       const key = `${bed.bedId}:hr:${bed.lastUpdated}`;
       if (!shownEventKeys.has(key)) {
         shownEventKeys.add(key);
-        UiUtils.toast(`${bed.bedId}: đã lấy xong mẫu tham chiếu nhịp tim 20 giây`);
+        UiUtils.toast(`${bed.bedId}: HR 20s baseline sample complete`);
       }
     }
   }
@@ -126,23 +126,23 @@ const BedsTab = (() => {
   function hrStatusHtml(bed) {
     const remaining = bed.hrBaselineSecondsRemaining;
     if (remaining && remaining > 0) {
-      return `<div class="status-line status-line-active">Đang lấy mẫu tham chiếu… còn <b>${remaining} giây</b></div>`;
+      return `<div class="status-line status-line-active">Calibrating baseline… <b>${remaining}s</b> remaining</div>`;
     }
     if (bed.hrBaselineCapturedAt) {
       const bpmSuffix = bed.hrBaselineBpm != null ? ` (${bed.hrBaselineBpm} bpm)` : "";
-      return `<div class="status-line status-line-done">Đã lấy mẫu tham chiếu lúc ${UiUtils.formatDateTime(bed.hrBaselineCapturedAt)}${bpmSuffix}</div>`;
+      return `<div class="status-line status-line-done">Baseline captured at ${UiUtils.formatDateTime(bed.hrBaselineCapturedAt)}${bpmSuffix}</div>`;
     }
-    return `<div class="status-line status-line-muted">Chưa có mẫu tham chiếu</div>`;
+    return `<div class="status-line status-line-muted">No baseline captured yet</div>`;
   }
 
   function tareStatusHtml(bed) {
     if (bed.tareInProgress) {
-      return `<div class="status-line status-line-active">Đang trừ bì cảm biến cân…</div>`;
+      return `<div class="status-line status-line-active">Taring in progress…</div>`;
     }
     if (bed.lastTareCompletedAt) {
-      return `<div class="status-line status-line-done">Trừ bì gần nhất lúc ${UiUtils.formatDateTime(bed.lastTareCompletedAt)}</div>`;
+      return `<div class="status-line status-line-done">Last tared at ${UiUtils.formatDateTime(bed.lastTareCompletedAt)}</div>`;
     }
-    return `<div class="status-line status-line-muted">Chưa trừ bì cảm biến cân</div>`;
+    return `<div class="status-line status-line-muted">Not tared yet</div>`;
   }
 
   /* On-chip Decision Tree output. It uses 20 one-second HR/SpO2 samples and
@@ -160,12 +160,12 @@ const BedsTab = (() => {
    * out (normal - a full bag has a taller fluid column, so higher pressure, so
    * faster flow); if the weight holds still, the fluid is not leaving at all. */
   const LINE_STATE = {
-    0: { text: "Tốc độ giọt và khối lượng phù hợp", cls: "ls-ok" },
-    1: { text: "Khối lượng dịch đang giảm", cls: "ls-info" },
-    2: { text: "TẮC DÂY TRUYỀN — giọt chậm và khối lượng không giảm", cls: "ls-alarm" },
-    3: { text: "CHẢY TỰ DO — tốc độ nhanh hơn nhiều so với chỉ định", cls: "ls-alarm" },
-    4: { text: "Lỗi cảm biến giọt — có đếm giọt nhưng khối lượng không thay đổi", cls: "ls-warn" },
-    5: { text: "Không phát hiện khối lượng trên cân", cls: "ls-info" },
+    0: { text: "Flow and weight agree", cls: "ls-ok" },
+    1: { text: "Bag running low", cls: "ls-info" },
+    2: { text: "LINE BLOCKED — drops slowed and the bag is not getting lighter", cls: "ls-alarm" },
+    3: { text: "FREE FLOW — emptying far faster than prescribed", cls: "ls-alarm" },
+    4: { text: "Drop sensor fault — drops counted but the weight is not moving", cls: "ls-warn" },
+    5: { text: "Bag empty", cls: "ls-warn" },
   };
 
   /* How the device arrived at its final level, shown as the two branch
@@ -516,7 +516,7 @@ const BedsTab = (() => {
 
     return `
       <div class="bd-card">
-        <h4>Mẫu tham chiếu AI</h4>
+        <h4>AI learned baseline</h4>
         ${ready
           ? `<div class="status-line status-line-done">✓ READY · 20/20</div>`
           : `<div class="status-line status-line-active">${samples} / 20 samples</div>`}
@@ -837,7 +837,7 @@ const BedsTab = (() => {
           <label>Heart rate</label>
           <div id="hrStatusState">${hrStatusHtml(bed)}</div>
           <div class="inline-form" style="margin-top:8px;">
-            <button type="button" id="recalibrateHrBtn" class="btn">Lấy lại mẫu tham chiếu 20 giây</button>
+            <button type="button" id="recalibrateHrBtn" class="btn">Recalibrate 20s baseline</button>
           </div>
         </div>
 

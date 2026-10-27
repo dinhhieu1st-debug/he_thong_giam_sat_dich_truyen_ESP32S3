@@ -8,8 +8,7 @@ namespace HisServer.Domain;
 /// </summary>
 public static class AlertTransitionTracker
 {
-    public static bool ShouldRaiseAlert(BedStatus previousStatus, BedStatus newStatus,
-                                        BedStatus? statusBeforeOffline = null)
+    public static bool ShouldRaiseAlert(BedStatus previousStatus, BedStatus newStatus)
     {
         if (newStatus != BedStatus.Warning && newStatus != BedStatus.Critical)
         {
@@ -21,14 +20,6 @@ public static class AlertTransitionTracker
         // caused alarm spam whenever two branches recovered at different times.
         // Raise only when entering an alarm from Stable/Offline, or when an
         // existing Warning genuinely escalates to Critical.
-        // A short network dropout must not turn one continuous incident into
-        // another alert/push. OfflineScanService remembers the status it hid;
-        // reconnecting at the same severity is continuation, not transition.
-        if (previousStatus == BedStatus.Offline && statusBeforeOffline == newStatus)
-        {
-            return false;
-        }
-
         return previousStatus is BedStatus.Stable or BedStatus.Offline
             || (previousStatus == BedStatus.Warning && newStatus == BedStatus.Critical);
     }

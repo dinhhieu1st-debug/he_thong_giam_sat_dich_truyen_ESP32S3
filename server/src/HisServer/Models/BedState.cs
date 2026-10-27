@@ -8,9 +8,6 @@ public sealed class BedState
     public required string BedId { get; init; }
     public required string Room { get; set; }
     public BedStatus Status { get; set; } = BedStatus.Offline;
-    /// <summary>In-memory status immediately before a telemetry timeout. Used
-    /// to avoid re-raising the same incident after a brief reconnect.</summary>
-    public BedStatus? StatusBeforeOffline { get; set; }
     public int? Spo2 { get; set; }
     public int? HeartRate { get; set; }
     public int? DripRate { get; set; }
@@ -110,9 +107,9 @@ public sealed class BedState
     /// 3 alarm band.</summary>
     public int? VitalsTestMode { get; set; }
 
-    /// <summary>SpO2 below the fixed safe threshold, from the firmware alarm bitmap.</summary>
+    /// <summary>SpO2 below 90 or 15% off baseline, from the firmware's alarm bitmap.</summary>
     public bool Spo2Low { get; set; }
-    /// <summary>Heart rate outside the fixed safe threshold, same bitmap.</summary>
+    /// <summary>Heart rate outside 45..150 or 15% off baseline, same bitmap.</summary>
     public bool HeartRateAbnormal { get; set; }
     /// <summary>Most recent measured gap between two drops, in ms - the number
     /// the drip level is computed from.</summary>
