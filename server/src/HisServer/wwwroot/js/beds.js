@@ -46,25 +46,25 @@ const BedsTab = (() => {
         <div class="body">
           <div class="row-top">
             <div>
-              <div class="bed-id">${UiUtils.escapeHtml(bed.bedId)}</div>
+              <div class="bed-id">${UiUtils.bedLabel(bed.bedId)}</div>
               <div class="bed-room">${UiUtils.escapeHtml(bed.room)}</div>
               ${bed.patientName ? `<div class="bed-patient-name">${UiUtils.escapeHtml(bed.patientName)}</div>` : ""}
             </div>
             <div class="chip-stack">
-              <span class="status-chip" style="background:${color};">${UiUtils.escapeHtml((bed.status || "UNKNOWN").toUpperCase())}</span>
+              <span class="status-chip" style="background:${color};">${UiUtils.statusLabel(bed.status || "Offline")}</span>
               ${UiUtils.culpritBadgeHtml(bed)}
             </div>
           </div>
           <div class="vitals">
-            <div class="vital">SpO2<b>${UiUtils.formatMetric(bed.spo2, "%")}</b></div>
-            <div class="vital">Heart Rate<b>${UiUtils.formatMetric(bed.heartRate, "")}</b></div>
-            <div class="vital">Drip<b>${UiUtils.formatMetric(bed.dripRate, "%")}</b></div>
+            <div class="vital">SpO₂<b>${bed.spo2Signal ? UiUtils.formatMetric(bed.spo2, "%") : "--"}</b></div>
+            <div class="vital">Nhịp tim<b>${bed.heartRateSignal ? UiUtils.formatMetric(bed.heartRate, "") : "--"}</b></div>
+            <div class="vital">Tốc độ giọt<b>${bed.dripRateSignal ? UiUtils.formatMetric(bed.dripRate, "%") : "--"}</b></div>
           </div>
           ${UiUtils.signalRowHtml(bed)}
           ${bed.monitoring === false
-            ? `<div><span class="bed-standby-tag">STANDBY — not monitoring</span></div>`
+            ? `<div><span class="bed-standby-tag">CHỜ — chưa giám sát</span></div>`
             : ""}
-          <div class="bed-updated">Updated ${UiUtils.formatDateTime(bed.lastUpdated)}</div>
+          <div class="bed-updated">Cập nhật ${UiUtils.formatDateTime(bed.lastUpdated)}</div>
         </div>
       </div>`;
   }
@@ -75,7 +75,7 @@ const BedsTab = (() => {
 
     // The bed count per room saves opening a room just to find it empty.
     const select = document.getElementById("bedRoomFilter");
-    const options = [`<option value="all">All rooms (${beds.length})</option>`].concat(
+    const options = [`<option value="all">Tất cả phòng (${beds.length})</option>`].concat(
       rooms.map((room) => {
         const count = beds.filter((b) => b.room === room).length;
         return `<option value="${UiUtils.escapeHtml(room)}">${UiUtils.escapeHtml(room)} (${count})</option>`;
@@ -91,9 +91,9 @@ const BedsTab = (() => {
     select.value = selectedRoom;
 
     document.getElementById("bedStatusFilters").innerHTML = STATUS_FILTERS.map((status) =>
-      `<button class="chip ${status === selectedStatus ? "active" : ""}" data-status="${status}">${status === "all" ? "All statuses" : status}</button>`
+      `<button class="chip ${status === selectedStatus ? "active" : ""}" data-status="${status}">${status === "all" ? "Tất cả trạng thái" : UiUtils.statusLabel(status)}</button>`
     ).join("") + (myBedIds && myBedIds.size > 0
-      ? `<button class="chip ${myBedsOnly ? "active" : ""}" data-my-beds>My beds</button>`
+      ? `<button class="chip ${myBedsOnly ? "active" : ""}" data-my-beds>Giường của tôi</button>`
       : "");
   }
 
@@ -111,14 +111,14 @@ const BedsTab = (() => {
       const key = `${bed.bedId}:tare:${bed.lastUpdated}`;
       if (!shownEventKeys.has(key)) {
         shownEventKeys.add(key);
-        UiUtils.toast(`${bed.bedId}: loadcell tare complete - scale is at 0g`);
+        UiUtils.toast(`Giường ${bed.bedId}: đã trừ bì, cân về 0 g`);
       }
     }
     if (bed.hrBaselineJustCompleted) {
       const key = `${bed.bedId}:hr:${bed.lastUpdated}`;
       if (!shownEventKeys.has(key)) {
         shownEventKeys.add(key);
-        UiUtils.toast(`${bed.bedId}: HR 20s baseline sample complete`);
+        UiUtils.toast(`Giường ${bed.bedId}: đã hoàn tất đường cơ sở nhịp tim 20 giây`);
       }
     }
   }
@@ -126,23 +126,23 @@ const BedsTab = (() => {
   function hrStatusHtml(bed) {
     const remaining = bed.hrBaselineSecondsRemaining;
     if (remaining && remaining > 0) {
-      return `<div class="status-line status-line-active">Calibrating baseline… <b>${remaining}s</b> remaining</div>`;
+      return `<div class="status-line status-line-active">Đang hiệu chuẩn đường cơ sở… còn <b>${remaining} giây</b></div>`;
     }
     if (bed.hrBaselineCapturedAt) {
-      const bpmSuffix = bed.hrBaselineBpm != null ? ` (${bed.hrBaselineBpm} bpm)` : "";
-      return `<div class="status-line status-line-done">Baseline captured at ${UiUtils.formatDateTime(bed.hrBaselineCapturedAt)}${bpmSuffix}</div>`;
+      const bpmSuffix = bed.hrBaselineBpm != null ? ` (${bed.hrBaselineBpm} nhịp/phút)` : "";
+      return `<div class="status-line status-line-done">Đã ghi đường cơ sở lúc ${UiUtils.formatDateTime(bed.hrBaselineCapturedAt)}${bpmSuffix}</div>`;
     }
-    return `<div class="status-line status-line-muted">No baseline captured yet</div>`;
+    return `<div class="status-line status-line-muted">Chưa ghi đường cơ sở</div>`;
   }
 
   function tareStatusHtml(bed) {
     if (bed.tareInProgress) {
-      return `<div class="status-line status-line-active">Taring in progress…</div>`;
+      return `<div class="status-line status-line-active">Đang trừ bì cân…</div>`;
     }
     if (bed.lastTareCompletedAt) {
-      return `<div class="status-line status-line-done">Last tared at ${UiUtils.formatDateTime(bed.lastTareCompletedAt)}</div>`;
+      return `<div class="status-line status-line-done">Trừ bì gần nhất lúc ${UiUtils.formatDateTime(bed.lastTareCompletedAt)}</div>`;
     }
-    return `<div class="status-line status-line-muted">Not tared yet</div>`;
+    return `<div class="status-line status-line-muted">Chưa trừ bì cân</div>`;
   }
 
   /* On-chip Decision Tree output. It uses 20 one-second HR/SpO2 samples and
@@ -160,12 +160,12 @@ const BedsTab = (() => {
    * out (normal - a full bag has a taller fluid column, so higher pressure, so
    * faster flow); if the weight holds still, the fluid is not leaving at all. */
   const LINE_STATE = {
-    0: { text: "Flow and weight agree", cls: "ls-ok" },
-    1: { text: "Bag running low", cls: "ls-info" },
-    2: { text: "LINE BLOCKED — drops slowed and the bag is not getting lighter", cls: "ls-alarm" },
-    3: { text: "FREE FLOW — emptying far faster than prescribed", cls: "ls-alarm" },
-    4: { text: "Drop sensor fault — drops counted but the weight is not moving", cls: "ls-warn" },
-    5: { text: "Bag empty", cls: "ls-warn" },
+    0: { text: "Tốc độ giọt và khối lượng phù hợp", cls: "ls-ok" },
+    1: { text: "Túi dịch sắp hết", cls: "ls-info" },
+    2: { text: "TẮC ĐƯỜNG TRUYỀN — giọt chậm và khối lượng không giảm", cls: "ls-alarm" },
+    3: { text: "CHẢY TỰ DO — dịch chảy nhanh hơn mức đặt", cls: "ls-alarm" },
+    4: { text: "Lỗi cảm biến giọt — có giọt nhưng khối lượng không đổi", cls: "ls-warn" },
+    5: { text: "Túi dịch đã hết", cls: "ls-warn" },
   };
 
   /* How the device arrived at its final level, shown as the two branch
@@ -189,9 +189,9 @@ const BedsTab = (() => {
     }
 
     const LEVEL = {
-      1: { text: "1 · normal", cls: "status-line-done" },
-      2: { text: "2 · attention", cls: "status-line-active" },
-      3: { text: "3 · alarm", cls: "status-line-active" },
+      1: { text: "1 · bình thường", cls: "status-line-done" },
+      2: { text: "2 · cần chú ý", cls: "status-line-active" },
+      3: { text: "3 · nguy cấp", cls: "status-line-active" },
     };
     const cell = (v) => {
       const spec = LEVEL[v];
@@ -204,28 +204,28 @@ const BedsTab = (() => {
      * 200 ms of target is level 1, past 800 ms is level 3. Printing it next to
      * the verdict answers "why is this a 2?" without a serial cable. */
     const gap = bed.dropIntervalMs != null
-      ? `<div class="status-line status-line-muted">Measured drop gap:
+      ? `<div class="status-line status-line-muted">Khoảng cách giọt đo được:
            <b>${UiUtils.escapeHtml(String(bed.dropIntervalMs))} ms</b>
-           <span class="fc-sub">(within 200 ms of target = 1, past 800 ms = 3)</span>
+           <span class="fc-sub">(lệch không quá 200 ms: mức 1; quá 800 ms: mức 3)</span>
          </div>`
       : "";
 
     const causes = [];
-    if (bed.spo2Low) causes.push("SpO2 low");
-    if (bed.heartRateAbnormal) causes.push("Heart rate abnormal");
-    if (bed.lineBlocked) causes.push("Line blocked");
-    if (bed.aeAlarm) causes.push("Vitals Decision Tree");
+    if (bed.spo2Low) causes.push("SpO₂ thấp");
+    if (bed.heartRateAbnormal) causes.push("Nhịp tim bất thường");
+    if (bed.lineBlocked) causes.push("Tắc đường truyền");
+    if (bed.aeAlarm) causes.push("Mô hình sinh hiệu cảnh báo");
     const causeLine = causes.length
-      ? `<div class="status-line status-line-active">Reported cause:
+      ? `<div class="status-line status-line-active">Nguyên nhân:
            <b>${UiUtils.escapeHtml(causes.join(" · "))}</b></div>`
       : "";
 
     return `
       <div class="line-status">
-        <h4>How the device decided</h4>
-        <div class="status-line">Patient branch: ${cell(bed.vitalsLevel)}</div>
-        <div class="status-line">IV line branch: ${cell(bed.serverDropLevel)}</div>
-        <div class="status-line">Final level: ${cell(bed.finalAlertLevel)}</div>
+        <h4>Cơ sở đánh giá</h4>
+        <div class="status-line">Sinh hiệu: ${cell(bed.vitalsLevel)}</div>
+        <div class="status-line">Đường truyền: ${cell(bed.serverDropLevel)}</div>
+        <div class="status-line">Mức tổng hợp: ${cell(bed.finalAlertLevel)}</div>
         ${gap}
         ${causeLine}
       </div>`;
@@ -269,10 +269,10 @@ const BedsTab = (() => {
 
     const models = [];
     if (bed.dripAnomaly) {
-      models.push(`<span class="fc-flag fc-alarm" title="The drip forecaster's error stayed above threshold for 11 consecutive seconds.">Drip model</span>`);
+      models.push(`<span class="fc-flag fc-alarm" title="Sai số dự báo giọt vượt ngưỡng liên tục 11 giây.">Mô hình giọt</span>`);
     }
     if (bed.vitalsAnomaly || bed.aeAlarm) {
-      models.push(`<span class="fc-flag fc-alarm" title="The on-chip HR/SpO2 Decision Tree reported an abnormal patient state.">Vitals AI alert</span>`);
+      models.push(`<span class="fc-flag fc-alarm" title="Mô hình sinh hiệu trên thiết bị phát hiện trạng thái bất thường.">Mô hình sinh hiệu cảnh báo</span>`);
     }
 
     return `
@@ -298,12 +298,12 @@ const BedsTab = (() => {
     return `
       <div class="bd-card bd-card-alert sev-warning" id="scaleMismatchWarning"
            style="${show ? "" : "display:none;"}">
-        <h4>Check load cell sensor</h4>
-        <div class="status-line status-line-active">⚠ Please check the load cell</div>
+        <h4>Kiểm tra cảm biến cân</h4>
+        <div class="status-line status-line-active">⚠ Cần kiểm tra cảm biến cân</div>
         <div class="status-line">
-          The load cell reports <b>${show ? UiUtils.escapeHtml(String(remainingMl)) : "--"} mL</b>,
-          but the drop sensor still detects
-          <b>${show ? UiUtils.escapeHtml(String(dropsPerMin)) : "--"} drops/min</b>.
+          Cảm biến cân báo còn <b>${show ? UiUtils.escapeHtml(String(remainingMl)) : "--"} ml</b>,
+          nhưng cảm biến giọt vẫn ghi nhận
+          <b>${show ? UiUtils.escapeHtml(String(dropsPerMin)) : "--"} giọt/phút</b>.
         </div>
       </div>`;
   }
@@ -321,10 +321,10 @@ const BedsTab = (() => {
     return `
       <div class="bd-card bd-card-alert sev-stable" id="infusionCompletedNotice"
            style="${show ? "" : "display:none;"}">
-        <h4>Infusion completed</h4>
-        <div class="status-line status-line-done">✓ Infusion has finished</div>
+        <h4>Đã truyền dịch xong</h4>
+        <div class="status-line status-line-done">✓ Quá trình truyền dịch đã hoàn tất</div>
         <div class="status-line">
-          The load cell reports <b>0 mL</b> remaining and no drops are detected.
+          Cảm biến cân báo còn <b>0 ml</b> và không phát hiện giọt.
         </div>
       </div>`;
   }
@@ -333,9 +333,9 @@ const BedsTab = (() => {
     if (!bed.tsReady) {
       return `
         <div class="bed-forecast">
-          <h4>AI forecast (on-chip)</h4>
+          <h4>Dự báo trên thiết bị</h4>
           <div class="status-line status-line-muted">
-            Collecting 20 HR/SpO2 samples for the Decision Tree…
+            Đang thu thập 20 mẫu nhịp tim/SpO₂ cho mô hình cây quyết định…
           </div>
         </div>`;
     }
@@ -356,64 +356,64 @@ const BedsTab = (() => {
     const dropTrend = trendOf(bed.dropsTrend, 2);   // Giot: giam la dang lo
 
     const rateText = (bed.hrTrendBpmPerMin != null && bed.tsTrend !== 0)
-      ? `${bed.hrTrendBpmPerMin > 0 ? "+" : ""}${bed.hrTrendBpmPerMin} bpm/min` : "";
+      ? `${bed.hrTrendBpmPerMin > 0 ? "+" : ""}${bed.hrTrendBpmPerMin} nhịp/phút mỗi phút` : "";
     const dropRateText = (bed.dropsTrendDpmPerMin != null && bed.dropsTrend !== 0)
-      ? `${bed.dropsTrendDpmPerMin > 0 ? "+" : ""}${bed.dropsTrendDpmPerMin} dpm/min` : "";
+      ? `${bed.dropsTrendDpmPerMin > 0 ? "+" : ""}${bed.dropsTrendDpmPerMin} giọt/phút mỗi phút` : "";
 
     const flags = [];
     if (bed.tsEarlyWarning) {
-      flags.push(`<span class="fc-flag fc-warn" title="The 5-second HR/SpO2 projection crosses a clinical limit while the current reading is still inside it.">Early warning</span>`);
+      flags.push(`<span class="fc-flag fc-warn" title="Dự báo sinh hiệu 5 giây vượt giới hạn khi giá trị hiện tại vẫn trong giới hạn.">Cảnh báo sớm</span>`);
     }
     if (bed.tsAnomaly) {
-      flags.push(`<span class="fc-flag fc-alarm" title="The Decision Tree classified the patient forecast as attention or alarm after majority-vote smoothing.">Decision Tree alert</span>`);
+      flags.push(`<span class="fc-flag fc-alarm" title="Mô hình cây quyết định phân loại dự báo ở mức cần chú ý hoặc nguy cấp.">Cây quyết định cảnh báo</span>`);
     }
 
     return `
       <div class="bed-forecast">
-        <h4>AI forecast (on-chip)</h4>
+        <h4>Dự báo trên thiết bị</h4>
         <div class="fc-row">
           <div class="fc-card">
-            <span class="fc-label">Drip rate trend</span>
+            <span class="fc-label">Xu hướng tốc độ giọt</span>
             <b class="${dropTrend.cls}">${dropTrend.arrow} ${dropTrend.word}</b>
-            <span class="fc-sub">${UiUtils.escapeHtml(dropRateText || "within deadband")}</span>
+            <span class="fc-sub">${UiUtils.escapeHtml(dropRateText || "trong vùng ổn định")}</span>
           </div>
           <div class="fc-card${bed.dropsForecastTrusted === false ? " fc-untrusted" : ""}">
             <span class="fc-label">${bed.dropsForecastTrusted === false
               ? "Drips: expected if normal" : "Drips in 16s"}</span>
-            <b>${UiUtils.formatMetric(bed.dropsForecast16s, " dpm")}</b>
-            <span class="fc-sub">now ${UiUtils.formatMetric(bed.dropsPerMin, " dpm")}${
-              bed.dropsForecastTrusted === false ? " — not a forecast" : ""}</span>
+            <b>${UiUtils.formatMetric(bed.dropsForecast16s, " giọt/phút")}</b>
+            <span class="fc-sub">Hiện tại ${UiUtils.formatMetric(bed.dropsPerMin, " giọt/phút")}${
+              bed.dropsForecastTrusted === false ? " — chỉ là giá trị tham chiếu" : ""}</span>
           </div>
           <div class="fc-card">
-            <span class="fc-label">Heart rate trend</span>
+            <span class="fc-label">Xu hướng nhịp tim</span>
             <b class="${trend.cls}">${trend.arrow} ${trend.word}</b>
-            <span class="fc-sub">${UiUtils.escapeHtml(rateText || "within deadband")}</span>
+            <span class="fc-sub">${UiUtils.escapeHtml(rateText || "trong vùng ổn định")}</span>
           </div>
           <div class="fc-card${bed.hrForecastTrusted === false && bed.hrForecast16s != null ? " fc-untrusted" : ""}">
             <span class="fc-label">${bed.hrForecastTrusted === false && bed.hrForecast16s != null
               ? "HR: expected if normal" : "HR in 5s"}</span>
-            <b>${UiUtils.formatMetric(bed.hrForecast16s, " bpm")}</b>
-            <span class="fc-sub">${bed.hrForecast16s == null ? "no sensor signal"
-                                    : "now " + UiUtils.formatMetric(bed.heartRate, " bpm")
-                                      + (bed.hrForecastTrusted === false ? " — not a forecast" : "")}</span>
+            <b>${UiUtils.formatMetric(bed.hrForecast16s, " nhịp/phút")}</b>
+            <span class="fc-sub">${bed.hrForecast16s == null ? "mất tín hiệu cảm biến"
+                                    : "hiện tại " + UiUtils.formatMetric(bed.heartRate, " nhịp/phút")
+                                      + (bed.hrForecastTrusted === false ? " — chỉ là giá trị tham chiếu" : "")}</span>
           </div>
           <div class="fc-card">
-            <span class="fc-label">SpO2 in 5s</span>
+            <span class="fc-label">SpO₂ sau 5 giây</span>
             <b>${UiUtils.formatMetric(bed.spo2Forecast16s, "%")}</b>
-            <span class="fc-sub">${bed.spo2Forecast16s == null ? "no sensor signal"
-                                    : "now " + UiUtils.formatMetric(bed.spo2, "%")}</span>
+            <span class="fc-sub">${bed.spo2Forecast16s == null ? "mất tín hiệu cảm biến"
+                                    : "hiện tại " + UiUtils.formatMetric(bed.spo2, "%")}</span>
           </div>
           <div class="fc-card">
-            <span class="fc-label">Decision Tree level</span>
+            <span class="fc-label">Mức cây quyết định</span>
             <b>${bed.vitalsLevel != null ? UiUtils.escapeHtml(String(bed.vitalsLevel)) : "--"}</b>
-            <span class="fc-sub">1 normal · 2 attention · 3 alarm</span>
+            <span class="fc-sub">1 bình thường · 2 cần chú ý · 3 nguy cấp</span>
           </div>
         </div>
         ${flags.length ? `<div class="fc-flags">${flags.join("")}</div>` : ""}
         ${(bed.dropsForecastTrusted === false || (bed.hrForecastTrusted === false && bed.hrForecast16s != null))
-          ? `<div class="fc-note" title="A legacy normal-only forecast may report a healthy reference value instead of an abnormal-channel prediction.">
-             <b>“Expected if normal”</b> = what a healthy line would read now, not a
-             prediction. This label is retained for the drip model and older firmware.</div>`
+          ? `<div class="fc-note" title="Phiên bản thiết bị cũ có thể gửi giá trị tham chiếu bình thường thay vì giá trị dự báo của kênh bất thường.">
+             <b>“Giá trị dự kiến khi bình thường”</b> là giá trị tham chiếu hiện tại, không phải
+             kết quả dự báo. Nhãn này được giữ để tương thích với mô hình giọt và phiên bản thiết bị cũ.</div>`
           : ""}
       </div>`;
   }
@@ -452,24 +452,24 @@ const BedsTab = (() => {
 
     return `
       <div class="bd-card">
-        <h4>Live vitals</h4>
+        <h4>Sinh hiệu trực tiếp</h4>
         <div class="bd-vitals">
-          ${tile("spo2", "%", "SpO2", bed.spo2Signal)}
-          ${tile("heartRate", " bpm", "Heart rate", bed.heartRateSignal)}
+          ${tile("spo2", "%", "SpO₂", bed.spo2Signal)}
+          ${tile("heartRate", " nhịp/phút", "Nhịp tim", bed.heartRateSignal)}
           ${tile("dripRate", "%", "Drip vs target", bed.dripRateSignal)}
-          ${tile("dropsPerMin", " dpm", "Drops per min", bed.dripRateSignal)}
+          ${tile("dropsPerMin", " giọt/phút", "Tốc độ giọt", bed.dripRateSignal)}
           ${tile("remainingMl", " ml", "Dịch còn lại", bed.flowSignal)}
         </div>
       </div>
       ${aiBaselineCardHtml(bed)}
       ${activeAlertCardHtml(bed, causes)}
       <div class="bd-card">
-        <h4>Sensor channels</h4>
+        <h4>Tín hiệu cảm biến</h4>
         <div class="bd-channels">
-          ${channelRow("Heart rate", bed.heartRateSignal)}
-          ${channelRow("SpO2", bed.spo2Signal)}
+          ${channelRow("Nhịp tim", bed.heartRateSignal)}
+          ${channelRow("SpO₂", bed.spo2Signal)}
           ${channelRow("Flow", bed.flowSignal)}
-          ${channelRow("Drip", bed.dripRateSignal, "Signal OK", "No signal", lineCauseActive && bed.dripRateSignal)}
+          ${channelRow("Giọt", bed.dripRateSignal, "Có tín hiệu", "Mất tín hiệu", lineCauseActive && bed.dripRateSignal)}
           ${channelRow("IV line", !bed.lineBlocked, "Flowing", "Blocked / free-flow")}
         </div>
       </div>`;
@@ -506,20 +506,20 @@ const BedsTab = (() => {
     const hasAiSpo2 = Number.isFinite(aiSpo2) && aiSpo2 > 0 && aiSpo2 <= 100;
 
     const hrTile = ready
-      ? baselineTileHtml(bed.hrBaselineBpm != null ? String(bed.hrBaselineBpm) : "--", " bpm", "Heart rate", true)
-      : baselineTileHtml("Learning…", "", "Heart rate", false);
+      ? baselineTileHtml(bed.hrBaselineBpm != null ? String(bed.hrBaselineBpm) : "--", " nhịp/phút", "Nhịp tim", true)
+      : baselineTileHtml("Đang học…", "", "Nhịp tim", false);
     const spo2Tile = ready
       ? (hasAiSpo2
-          ? baselineTileHtml(String(Math.round(aiSpo2)), " %", "SpO2 AI input", true)
-          : baselineTileHtml("--", "", "SpO2", false, "no valid signal"))
-      : baselineTileHtml("Learning…", "", "SpO2", false);
+          ? baselineTileHtml(String(Math.round(aiSpo2)), " %", "SpO₂ dùng để đánh giá", true)
+          : baselineTileHtml("--", "", "SpO₂", false, "Không có tín hiệu hợp lệ"))
+      : baselineTileHtml("Đang học…", "", "SpO₂", false);
 
     return `
       <div class="bd-card">
-        <h4>AI learned baseline</h4>
+        <h4>Đường cơ sở đã học</h4>
         ${ready
-          ? `<div class="status-line status-line-done">✓ READY · 20/20</div>`
-          : `<div class="status-line status-line-active">${samples} / 20 samples</div>`}
+          ? `<div class="status-line status-line-done">✓ SẴN SÀNG · 20/20</div>`
+          : `<div class="status-line status-line-active">${samples} / 20 mẫu</div>`}
         <div class="bd-vitals">${hrTile}${spo2Tile}</div>
       </div>`;
   }
@@ -532,18 +532,18 @@ const BedsTab = (() => {
   function causeItemHtml(cause) {
     let detail = "";
     if (cause.type === "line") {
-      detail = ` — ${cause.value}${cause.target && cause.target !== "--" ? ` / target ${cause.target}` : ""}`;
+      detail = ` — ${cause.value}${cause.target && cause.target !== "--" ? ` / mục tiêu ${cause.target}` : ""}`;
     } else if (cause.threshold) {
-      detail = ` — ${cause.value} (limit ${cause.threshold})`;
+      detail = ` — ${cause.value} (giới hạn ${cause.threshold})`;
     } else if (cause.value && cause.value !== "--") {
       detail = ` — ${cause.value}`;
     }
-    if (cause.baseline) detail += ` · baseline ${cause.baseline}`;
+    if (cause.baseline) detail += ` · đường cơ sở ${cause.baseline}`;
     if (cause.comparison) detail += `<br><span class="muted">${UiUtils.escapeHtml(cause.comparison)}</span>`;
     if (cause.baselineComparison) detail += `<br><span class="muted">${UiUtils.escapeHtml(cause.baselineComparison)}</span>`;
-    if (cause.signal) detail += `<br><span class="muted">Signal: ${UiUtils.escapeHtml(cause.signal)}</span>`;
-    if (cause.weight) detail += `<br><span class="muted">Load cell: ${UiUtils.escapeHtml(cause.weight)}</span>`;
-    const level = cause.level != null ? `Level ${cause.level} · ` : "";
+    if (cause.signal) detail += `<br><span class="muted">Tín hiệu: ${UiUtils.escapeHtml(cause.signal)}</span>`;
+    if (cause.weight) detail += `<br><span class="muted">Cảm biến cân: ${UiUtils.escapeHtml(cause.weight)}</span>`;
+    const level = cause.level != null ? `Mức ${cause.level} · ` : "";
     return `<li><b>${level}${UiUtils.escapeHtml(cause.sensor)}</b> · ${UiUtils.escapeHtml(cause.channel)}: ${UiUtils.escapeHtml(cause.reason)}${detail}</li>`;
   }
 
@@ -554,19 +554,19 @@ const BedsTab = (() => {
     if (!active) {
       return `
         <div class="bd-card bd-card-alert">
-          <h4>Active alert</h4>
-          <div class="status-line status-line-done">✓ No active alert</div>
+          <h4>Cảnh báo hiện tại</h4>
+          <div class="status-line status-line-done">✓ Không có cảnh báo</div>
         </div>`;
     }
 
     const list = causes.length > 0
       ? causes.map(causeItemHtml).join("")
-      : `<li>${UiUtils.escapeHtml(bed.alertMessage || "Vitals require attention")}</li>`;
-    const badge = status === "critical" ? "🔴 CRITICAL" : "⚠ WARNING";
+      : `<li>${UiUtils.escapeHtml(UiUtils.normalizeAlertMessage(bed.alertMessage || "Sinh hiệu cần được chú ý"))}</li>`;
+    const badge = status === "critical" ? "🔴 NGUY CẤP" : "⚠ CẢNH BÁO";
 
     return `
       <div class="bd-card bd-card-alert sev-${status}">
-        <h4>Active alert${causes.length > 1 ? ` · ${causes.length} active causes` : ""}</h4>
+        <h4>Cảnh báo hiện tại${causes.length > 1 ? ` · ${causes.length} nguyên nhân` : ""}</h4>
         <div class="status-line status-line-active">${badge}</div>
         <ul class="bd-alert-list">${list}</ul>
       </div>`;
@@ -581,9 +581,9 @@ const BedsTab = (() => {
       ${faultCardHtml(bed)}`;
   }
 
-  function channelRow(label, ok, okText = "Signal OK", lostText = "No signal", warn = false) {
+  function channelRow(label, ok, okText = "Có tín hiệu", lostText = "Mất tín hiệu", warn = false) {
     const cls = warn ? "is-warn" : (ok ? "is-ok" : "is-lost");
-    const text = warn ? "WARNING" : (ok ? okText : lostText);
+    const text = warn ? "CẢNH BÁO" : (ok ? okText : lostText);
     return `
       <div class="bd-channel">
         <span class="bd-channel-name">${UiUtils.escapeHtml(label)}</span>
@@ -596,28 +596,28 @@ const BedsTab = (() => {
    * editable with the patient.edit capability. */
   function patientCardHtml(bed) {
     const admitted = bed.admittedAt
-      ? `<div class="status-line status-line-muted">Admitted ${UiUtils.formatDateTime(bed.admittedAt)}</div>`
+      ? `<div class="status-line status-line-muted">Tiếp nhận lúc ${UiUtils.formatDateTime(bed.admittedAt)}</div>`
       : "";
 
     const occupied = bed.patientName && bed.patientName.trim();
 
     return `
       <div class="bd-card">
-        <h4>Patient</h4>
+        <h4>Bệnh nhân</h4>
         ${occupied
           ? `<div class="bd-patient-name">${UiUtils.escapeHtml(bed.patientName)}</div>
-             ${bed.patientCode ? `<div class="status-line status-line-muted">Patient ID: ${UiUtils.escapeHtml(bed.patientCode)}</div>` : ""}
+             ${bed.patientCode ? `<div class="status-line status-line-muted">Mã bệnh nhân: ${UiUtils.escapeHtml(bed.patientCode)}</div>` : ""}
              ${admitted}`
-          : `<div class="status-line status-line-muted">Empty bed</div>`}
+          : `<div class="status-line status-line-muted">Giường trống</div>`}
         <div data-cap="patient.edit">
           <form id="patientForm" class="bd-patient-form">
-            <input type="text" id="patientNameInput" placeholder="Patient name"
+            <input type="text" id="patientNameInput" placeholder="Tên bệnh nhân"
                    value="${UiUtils.escapeHtml(bed.patientName || "")}">
-            <input type="text" id="patientCodeInput" placeholder="Patient ID"
+            <input type="text" id="patientCodeInput" placeholder="Mã bệnh nhân"
                    value="${UiUtils.escapeHtml(bed.patientCode || "")}">
             <div class="bd-patient-actions">
-              <button type="submit" class="btn primary">${occupied ? "Update" : "Admit patient"}</button>
-              ${occupied ? `<button type="button" class="btn" id="dischargeBtn">Discharge</button>` : ""}
+              <button type="submit" class="btn primary">${occupied ? "Cập nhật" : "Tiếp nhận bệnh nhân"}</button>
+              ${occupied ? `<button type="button" class="btn" id="dischargeBtn">Xuất viện</button>` : ""}
             </div>
           </form>
         </div>
@@ -641,9 +641,9 @@ const BedsTab = (() => {
     const recent = bedFaultReports.slice(0, 3);
 
     const list = recent.map((r) => {
-      const label = r.status === "OPEN" ? "waiting for technician"
-                  : r.status === "IN_PROGRESS" ? `with ${UiUtils.escapeHtml(r.handledBy || "technician")}`
-                  : `fixed by ${UiUtils.escapeHtml(r.handledBy || "technician")}`;
+      const label = r.status === "OPEN" ? "đang chờ kỹ thuật viên"
+                  : r.status === "IN_PROGRESS" ? `đang được ${UiUtils.escapeHtml(r.handledBy || "kỹ thuật viên")} xử lý`
+                  : `đã được ${UiUtils.escapeHtml(r.handledBy || "kỹ thuật viên")} khắc phục`;
       return `<div class="status-line ${r.status === "RESOLVED" ? "status-line-done" : "status-line-active"}">
                 ${UiUtils.escapeHtml(r.channel)} · ${label}
               </div>`;
@@ -651,13 +651,13 @@ const BedsTab = (() => {
 
     return `
       <div class="bd-card" data-cap="faults.report">
-        <h4>Equipment</h4>
+        <h4>Thiết bị</h4>
         ${open.length > 0
-          ? `<div class="status-line status-line-active">${open.length} open report(s)</div>`
-          : `<div class="status-line status-line-muted">No open reports</div>`}
+          ? `<div class="status-line status-line-active">${open.length} sự cố đang xử lý</div>`
+          : `<div class="status-line status-line-muted">Không có sự cố đang mở</div>`}
         ${list}
         <button type="button" class="btn" id="reportFaultBtn" style="margin-top:8px;">
-          Report device problem
+          Báo sự cố thiết bị
         </button>
       </div>`;
   }
@@ -668,22 +668,22 @@ const BedsTab = (() => {
       backdrop.className = "modal-backdrop";
       backdrop.innerHTML = `
         <form class="modal-card" id="faultForm">
-          <h3>Report a device problem · ${UiUtils.escapeHtml(bed.bedId)}</h3>
-          <label for="faultChannel">Which part looks wrong?</label>
+          <h3>Báo sự cố thiết bị · ${UiUtils.bedLabel(bed.bedId)}</h3>
+          <label for="faultChannel">Bộ phận gặp sự cố</label>
           <select id="faultChannel">
-            <option value="SPO2">SpO2 sensor</option>
-            <option value="HR">Heart rate sensor</option>
-            <option value="FLOW">Load cell / scale</option>
-            <option value="DROPS">Drop sensor</option>
-            <option value="OTHER">Something else</option>
+            <option value="SPO2">Cảm biến SpO₂</option>
+            <option value="HR">Cảm biến nhịp tim</option>
+            <option value="FLOW">Cảm biến cân</option>
+            <option value="DROPS">Cảm biến giọt</option>
+            <option value="OTHER">Bộ phận khác</option>
           </select>
-          <label for="faultNote">What did you see?</label>
+          <label for="faultNote">Mô tả hiện tượng</label>
           <input type="text" id="faultNote" maxlength="500"
-                 placeholder="e.g. re-seated the clip twice, still reads nothing">
+                  placeholder="Ví dụ: đã gắn lại cảm biến hai lần nhưng vẫn không có dữ liệu">
           <div class="form-error" id="faultError"></div>
           <div class="modal-actions">
-            <button type="button" class="btn" id="faultCancel">Cancel</button>
-            <button type="submit" class="btn primary">Send to technician</button>
+            <button type="button" class="btn" id="faultCancel">Hủy</button>
+            <button type="submit" class="btn primary">Gửi kỹ thuật viên</button>
           </div>
         </form>`;
       document.body.appendChild(backdrop);
@@ -696,7 +696,7 @@ const BedsTab = (() => {
                                 backdrop.querySelector("#faultChannel").value,
                                 backdrop.querySelector("#faultNote").value.trim());
           backdrop.remove();
-          UiUtils.toast("Sent to the technician");
+          UiUtils.toast("Đã gửi cho kỹ thuật viên");
           await loadBedFaultReports(bed.bedId);
         } catch (err) {
           const box = backdrop.querySelector("#faultError");
@@ -734,42 +734,45 @@ const BedsTab = (() => {
     const vitals = hrRecalibrating
       ? Math.max(0, Math.min(20, 20 - Number(bed.hrBaselineSecondsRemaining)))
       : Math.max(0, Math.min(20, Number(bed.vitalsTrainingSamples) || 0));
+    const vitalsRemainingSeconds = Math.max(0, (20 - vitals) * 2);
+    const vitalsEstimateText = bed.heartRateSignal === false || bed.spo2Signal === false
+      ? "Đang chờ tín hiệu nhịp tim/SpO₂ hợp lệ"
+      : `Khoảng 2 giây/mẫu · còn khoảng ${vitalsRemainingSeconds} giây`;
     const color = collecting ? "#e68a00" : (on ? "#1ea050" : "#8a97a8");
     return `
       <div class="settings-block monitoring-block ${collecting ? "is-calibrating" : (on ? "is-on" : "is-standby")}">
-        <label>Monitoring</label>
+        <label>Giám sát</label>
         <div class="monitoring-state">
           <span class="status-chip" style="background:${color};">
-            ${collecting ? "COLLECTING DATA" : (on ? "MONITORING" : "STANDBY")}
+            ${collecting ? "ĐANG THU THẬP" : (on ? "ĐANG GIÁM SÁT" : "CHỜ")}
           </span>
           <span class="muted">${on
             ? (hrRecalibrating
-              ? "Collecting a new HR/SpO2 baseline."
+              ? "Đang thu thập đường cơ sở nhịp tim/SpO₂ mới."
               : calibrating
-              ? "Collecting startup samples. AI alarms remain off until both counters finish."
-              : "AI and alarms are running for this bed.")
-            : "Sensors are read and shown, but no AI and no alarms yet."}</span>
+              ? "Đang thu thập mẫu khởi tạo. Cảnh báo tự động sẽ bật khi cả hai bộ đếm hoàn tất."
+               : "Mô hình và cảnh báo đang hoạt động cho giường này.")
+            : "Dữ liệu cảm biến vẫn hiển thị nhưng mô hình và cảnh báo chưa hoạt động."}</span>
         </div>
         <div id="monitoringProgress" style="${collecting ? "" : "display:none;"}margin-top:10px;">
-          <div style="display:flex;justify-content:space-between;font-size:12px;"><span>Drip intervals</span><b id="dropTrainingText">${drops}/20</b></div>
+          <div style="display:flex;justify-content:space-between;font-size:12px;"><span>Mẫu khoảng giọt</span><b id="dropTrainingText">${drops}/20</b></div>
           <progress id="dropTrainingProgress" max="20" value="${drops}" style="width:100%;"></progress>
-          <div style="display:flex;justify-content:space-between;font-size:12px;margin-top:5px;"><span>HR/SpO2 samples</span><b id="vitalsTrainingText">${vitals}/20</b></div>
+          <div style="display:flex;justify-content:space-between;font-size:12px;margin-top:5px;"><span>Mẫu sinh hiệu hợp lệ</span><b id="vitalsTrainingText">${vitals}/20</b></div>
           <progress id="vitalsTrainingProgress" max="20" value="${vitals}" style="width:100%;"></progress>
-          <div class="muted" style="font-size:12px;margin-top:4px;">Alarms start automatically after 20/20 drip intervals and 20/20 HR/SpO2 samples.</div>
+          <div class="muted" id="vitalsTrainingEstimate" style="font-size:11px;">${vitalsEstimateText}</div>
+          <div class="muted" style="font-size:12px;margin-top:4px;">Chỉ mẫu nhịp tim/SpO₂ ổn định mới được tính. Cảnh báo tự kích hoạt khi cả hai bộ đếm đạt 20/20.</div>
         </div>
         <div class="inline-form" style="margin-top:8px;">
           <button type="button" id="monitoringBtn" class="btn ${on ? "" : "primary"}">
-            ${on ? "Pause monitoring" : "Start monitoring"}
+            ${on ? "Tạm dừng giám sát" : "Bắt đầu giám sát"}
           </button>
         </div>
         <div class="muted" style="margin-top:6px;font-size:12px;">
           ${on
-            ? `Pauses AI and alarms for this bed only. Not for taking a reading —
-               use "Reset scale (tare)" or "Recalibrate 20s baseline" below for
-               that; neither one needs monitoring paused first.`
-            : `Hang the bag, attach the sensors and tare the scale first —
-               readings taken while setting up would otherwise be the AI's
-               first impression of this patient.`}
+            ? `Chỉ tạm dừng mô hình và cảnh báo của giường này. Khi cần đo lại, hãy dùng
+               “Trừ bì cân” hoặc “Hiệu chuẩn đường cơ sở 20 giây” bên dưới.`
+            : `Hãy treo túi dịch, gắn cảm biến và trừ bì cân trước khi bắt đầu để
+               dữ liệu thiết lập không bị dùng làm đường cơ sở của bệnh nhân.`}
         </div>
       </div>`;
   }
@@ -787,23 +790,23 @@ const BedsTab = (() => {
    * read as a patient with no pulse. */
   function vitalsTestHtml(bed) {
     const mode = bed.vitalsTestMode;
-    const label = mode === 2 ? "Test HR L2"
-                : mode === 3 ? "Test HR+O2 L3"
-                : mode === 0 ? "Real data"
-                : "unknown";
+    const label = mode === 2 ? "Kiểm tra nhịp tim mức 2"
+                : mode === 3 ? "Kiểm tra nhịp tim + SpO₂ mức 3"
+                : mode === 0 ? "Dữ liệu thực"
+                : "Chưa xác định";
     const active = mode === 2 || mode === 3;
 
-    const real = `${UiUtils.formatMetric(bed.heartRateSignal ? bed.heartRate : null, " bpm")}`
+    const real = `${UiUtils.formatMetric(bed.heartRateSignal ? bed.heartRate : null, " nhịp/phút")}`
                + ` / ${UiUtils.formatMetric(bed.spo2Signal ? bed.spo2 : null, "%")}`;
-    const aiInput = `${UiUtils.formatMetric(bed.aiInputHeartRate, " bpm")}`
+    const aiInput = `${UiUtils.formatMetric(bed.aiInputHeartRate, " nhịp/phút")}`
                   + ` / ${UiUtils.formatMetric(bed.aiInputSpo2, "%")}`;
 
     return `
       <div class="status-line ${active ? "status-line-active" : "status-line-done"}">
-        Mode: <b>${UiUtils.escapeHtml(label)}</b>
+        Chế độ: <b>${UiUtils.escapeHtml(label)}</b>
       </div>
-      <div class="status-line status-line-muted">Real HR / SpO2: <b>${real}</b></div>
-      <div class="status-line status-line-muted">AI test HR / SpO2: <b>${aiInput}</b></div>`;
+      <div class="status-line status-line-muted">Nhịp tim / SpO₂ thực: <b>${real}</b></div>
+      <div class="status-line status-line-muted">Dữ liệu mô hình đang dùng: <b>${aiInput}</b></div>`;
   }
 
   function vitalsTestButtonClass(buttonMode, currentMode) {
@@ -821,44 +824,44 @@ const BedsTab = (() => {
   function settingsSectionHtml(bed) {
     return `
       <div class="bed-settings">
-        <h4>Doctor-configurable settings</h4>
+        <h4>Cài đặt chuyên môn</h4>
 
         ${monitoringSectionHtml(bed)}
 
         <div class="settings-block">
-          <label>Load cell</label>
+          <label>Cảm biến cân</label>
           <div id="tareStatusState">${tareStatusHtml(bed)}</div>
           <div class="inline-form" style="margin-top:8px;">
-            <button type="button" id="resetTareBtn" class="btn">Reset scale (tare)</button>
+            <button type="button" id="resetTareBtn" class="btn">Trừ bì cân</button>
           </div>
         </div>
 
         <div class="settings-block">
-          <label>Heart rate</label>
+          <label>Nhịp tim</label>
           <div id="hrStatusState">${hrStatusHtml(bed)}</div>
           <div class="inline-form" style="margin-top:8px;">
-            <button type="button" id="recalibrateHrBtn" class="btn">Recalibrate 20s baseline</button>
+            <button type="button" id="recalibrateHrBtn" class="btn">Hiệu chuẩn đường cơ sở 20 giây</button>
           </div>
         </div>
 
         <div class="settings-block">
-          <label>Vitals test mode</label>
+          <label>Chế độ kiểm tra sinh hiệu</label>
           <div id="vitalsTestState">${vitalsTestHtml(bed)}</div>
           <div class="inline-form" style="margin-top:8px;">
-            <button type="button" class="${vitalsTestButtonClass(0, bed.vitalsTestMode)}" data-test-mode="0">Real data</button>
-            <button type="button" class="${vitalsTestButtonClass(2, bed.vitalsTestMode)}" data-test-mode="2">Test HR L2</button>
-            <button type="button" class="${vitalsTestButtonClass(3, bed.vitalsTestMode)}" data-test-mode="3">Test HR+O2 L3</button>
+            <button type="button" class="${vitalsTestButtonClass(0, bed.vitalsTestMode)}" data-test-mode="0">Dữ liệu thật</button>
+            <button type="button" class="${vitalsTestButtonClass(2, bed.vitalsTestMode)}" data-test-mode="2">Kiểm tra nhịp tim mức 2</button>
+            <button type="button" class="${vitalsTestButtonClass(3, bed.vitalsTestMode)}" data-test-mode="3">Kiểm tra sinh hiệu mức 3</button>
           </div>
         </div>
 
         <div class="settings-block">
-          <label>Drop rate (AI alert target)
-            <b class="current-target" id="targetDropsCurrent">${UiUtils.formatMetric(bed.targetDropsPerMin, " dpm")}</b>
-            <span class="measured" id="targetDropsMeasured">measured ${UiUtils.formatMetric(bed.dropsPerMin, " dpm")}</span>
+          <label>Tốc độ giọt mục tiêu cho cảnh báo tự động
+            <b class="current-target" id="targetDropsCurrent">${UiUtils.formatMetric(bed.targetDropsPerMin, " giọt/phút")}</b>
+            <span class="measured" id="targetDropsMeasured">Đo được ${UiUtils.formatMetric(bed.dropsPerMin, " giọt/phút")}</span>
           </label>
           <form id="targetDropsForm" class="inline-form">
-            <input type="number" min="1" max="240" id="targetDropsInput" placeholder="New target (dpm)" value="">
-            <button type="submit" class="btn primary">Set</button>
+            <input type="number" min="1" max="240" id="targetDropsInput" placeholder="Mục tiêu mới (giọt/phút)" value="">
+            <button type="submit" class="btn primary">Áp dụng</button>
           </form>
         </div>
       </div>`;
@@ -870,17 +873,17 @@ const BedsTab = (() => {
       const input = document.getElementById("targetDropsInput");
       const value = parseInt(input.value, 10);
       if (!value || value < 1 || value > 240) {
-        UiUtils.toast("Drop target must be between 1 and 240 dpm", true);
+        UiUtils.toast("Tốc độ giọt mục tiêu phải từ 1 đến 240 giọt/phút", true);
         return;
       }
       try {
         const result = await Api.setTargetDrops(bed.bedId, value);
         const latest = State.beds.get(bed.bedId) || bed;
         State.upsertBed({ ...latest, ...result });
-        UiUtils.toast(`${bed.bedId}: target drop rate set to ${value} dpm`);
+        UiUtils.toast(`${UiUtils.bedLabel(bed.bedId)}: đã đặt mục tiêu ${value} giọt/phút`);
         input.value = "";
       } catch (err) {
-        UiUtils.toast(`${bed.bedId}: could not set target drop rate (${err.message})`, true);
+        UiUtils.toast(`${UiUtils.bedLabel(bed.bedId)}: không thể đặt tốc độ giọt (${err.message})`, true);
       }
     });
 
@@ -893,12 +896,10 @@ const BedsTab = (() => {
       /* Tạm dừng thì hỏi lại, bắt đầu thì không. Dừng theo dõi một giường đang
        * truyền dịch là làm chiếc máy im trong lúc bệnh nhân vẫn nằm đó. */
       if (!turningOn && !(await UiUtils.confirm(
-            `Pause monitoring for ${bed.bedId}?\n\n`
-          + `The device keeps reading and showing values, but will raise no `
-          + `alarms for this patient until monitoring is started again.\n\n`
-          + `This is not the same as taking a sample — Reset scale and `
-          + `Recalibrate baseline below do not need monitoring paused.`,
-          { title: "Pause monitoring?", confirmLabel: "Pause monitoring", danger: true }))) {
+            `Tạm dừng giám sát ${UiUtils.bedLabel(bed.bedId)}?\n\n`
+          + `Thiết bị vẫn đo và hiển thị dữ liệu nhưng sẽ không phát cảnh báo `
+          + `cho đến khi giám sát được bật lại.`,
+          { title: "Tạm dừng giám sát?", confirmLabel: "Tạm dừng", danger: true }))) {
         return;
       }
 
@@ -911,8 +912,8 @@ const BedsTab = (() => {
         const latest = State.beds.get(bed.bedId) || bed;
         State.upsertBed({ ...latest, ...result });
         UiUtils.toast(turningOn
-          ? `${bed.bedId}: monitoring started`
-          : `${bed.bedId}: monitoring paused`);
+          ? `${UiUtils.bedLabel(bed.bedId)}: đã bắt đầu giám sát`
+          : `${UiUtils.bedLabel(bed.bedId)}: đã tạm dừng giám sát`);
       } catch (err) {
         UiUtils.toast(err.message, true);
       } finally {
@@ -926,9 +927,9 @@ const BedsTab = (() => {
     document.getElementById("resetTareBtn").addEventListener("click", async () => {
       try {
         await Api.resetTare(bed.bedId);
-        UiUtils.toast(`${bed.bedId}: tare command sent - remove any load from the scale`);
+        UiUtils.toast(`${UiUtils.bedLabel(bed.bedId)}: đã gửi lệnh trừ bì, hãy bỏ tải khỏi cân`);
       } catch (err) {
-        UiUtils.toast(`${bed.bedId}: could not send tare command (${err.message})`, true);
+        UiUtils.toast(`${UiUtils.bedLabel(bed.bedId)}: không thể gửi lệnh trừ bì (${err.message})`, true);
       }
     });
 
@@ -937,9 +938,9 @@ const BedsTab = (() => {
         await Api.recalibrateHr(bed.bedId);
         const latest = State.beds.get(bed.bedId) || bed;
         State.upsertBed({ ...latest, hrBaselineSecondsRemaining: 20 });
-        UiUtils.toast(`${bed.bedId}: HR recalibration started - measuring for 20s`);
+        UiUtils.toast(`${UiUtils.bedLabel(bed.bedId)}: bắt đầu hiệu chuẩn nhịp tim trong 20 giây`);
       } catch (err) {
-        UiUtils.toast(`${bed.bedId}: could not start HR recalibration (${err.message})`, true);
+        UiUtils.toast(`${UiUtils.bedLabel(bed.bedId)}: không thể hiệu chuẩn nhịp tim (${err.message})`, true);
       }
     });
 
@@ -952,11 +953,11 @@ const BedsTab = (() => {
         updateVitalsTestButtonState(mode);
         try {
           await Api.setVitalsTestMode(bed.bedId, mode);
-          UiUtils.toast(`${bed.bedId}: test mode requested - watch "AI test HR / SpO2" to confirm the chip applied it`);
+          UiUtils.toast(`${UiUtils.bedLabel(bed.bedId)}: đã yêu cầu chế độ kiểm tra; hãy theo dõi dữ liệu mô hình để xác nhận`);
         } catch (err) {
           const latest = State.beds.get(bed.bedId) || bed;
           updateVitalsTestButtonState(latest.vitalsTestMode);
-          UiUtils.toast(`${bed.bedId}: could not change test mode (${err.message})`, true);
+          UiUtils.toast(`${UiUtils.bedLabel(bed.bedId)}: không thể đổi chế độ kiểm tra (${err.message})`, true);
         }
       });
     });
@@ -972,10 +973,10 @@ const BedsTab = (() => {
    * timer below, and painted into a container the detail re-render preserves.
    */
   const TREND_RANGES = [
-    { label: "15m", minutes: 15 },
-    { label: "1h", minutes: 60 },
-    { label: "6h", minutes: 360 },
-    { label: "24h", minutes: 1440 }
+    { label: "15 phút", minutes: 15 },
+    { label: "1 giờ", minutes: 60 },
+    { label: "6 giờ", minutes: 360 },
+    { label: "24 giờ", minutes: 1440 }
   ];
 
   // Metrics get their own y-scale floor (minSpan) so a steady reading doesn't
@@ -995,10 +996,10 @@ const BedsTab = (() => {
     // and between visits. A reading above 150 is clamped to the top of the plot -
     // the numeric readout and the "max" figure below the chart still show the
     // true value, so nothing is hidden.
-    { key: "heartRate",   label: "Heart rate",     unit: " bpm", color: "#1ea050", yRange: [1, 150],
+    { key: "heartRate",   label: "Nhịp tim",       unit: " nhịp/phút", color: "#1ea050", yRange: [1, 150],
       zeroMeansNoSignal: true,
       limits: { warnBelow: 60, warnAbove: 110, critBelow: 45, critAbove: 130 } },
-    { key: "spo2",        label: "SpO2",           unit: "%",    color: "#2470c8", minSpan: 8,
+    { key: "spo2",        label: "SpO₂",           unit: "%",    color: "#2470c8", minSpan: 8,
       zeroMeansNoSignal: true,
       limits: { warnBelow: 95, critBelow: 90 } },
     /* Nhỏ giọt lệch y lệnh là việc của người đi kiểm tra dây, không phải việc
@@ -1006,10 +1007,10 @@ const BedsTab = (() => {
      * Ngoại lệ duy nhất: nhỏ giọt bất thường CÙNG LÚC sinh hiệu bất thường,
      * và cái đó do bộ hợp nhất trên chip quyết (cấp 3), không phải do ngưỡng
      * của một biểu đồ. */
-    { key: "dripRate",    label: "Drip vs target", unit: "%",    color: "#7a5bd0", minSpan: 40,
+    { key: "dripRate",    label: "Tốc độ giọt so với mục tiêu", unit: "%", color: "#7a5bd0", minSpan: 40,
       zeroMeansNoSignal: true,
       limits: { warnBelow: 70, warnAbove: 130 } },
-    { key: "dropsPerMin", label: "Drops per min",  unit: " dpm", color: "#4f46e5", minSpan: 10 },
+    { key: "dropsPerMin", label: "Tốc độ giọt",  unit: " giọt/phút", color: "#4f46e5", minSpan: 10 },
     { key: "weightG",     label: "Dịch còn lại",   unit: " ml",  color: "#64748b", minSpan: 50 }
   ];
 
@@ -1206,7 +1207,7 @@ const BedsTab = (() => {
     return `
       <div class="bed-trends">
         <div class="trends-head">
-          <h4>Trends</h4>
+          <h4>Xu hướng</h4>
           <div class="chip-row" id="trendRangeChips">${chips}</div>
         </div>
         <div id="trendCharts"></div>
@@ -1218,17 +1219,17 @@ const BedsTab = (() => {
     if (!host) return;
 
     if (trendError) {
-      host.innerHTML = `<div class="empty-state">Could not load history: ${UiUtils.escapeHtml(trendError)}</div>`;
+      host.innerHTML = `<div class="empty-state">Không thể tải lịch sử: ${UiUtils.escapeHtml(trendError)}</div>`;
       return;
     }
     if (trendLoading) {
-      host.innerHTML = `<div class="empty-state">Loading history…</div>`;
+      host.innerHTML = `<div class="empty-state">Đang tải lịch sử…</div>`;
       return;
     }
     const samples = chartSamples();
     if (samples.length === 0) {
-      host.innerHTML = `<div class="empty-state">No history recorded for this period yet.
-        History is sampled periodically once the bed starts sending data.</div>`;
+      host.innerHTML = `<div class="empty-state">Chưa có dữ liệu lịch sử trong khoảng thời gian này.
+        Hệ thống sẽ lưu mẫu định kỳ khi giường bắt đầu gửi dữ liệu.</div>`;
       return;
     }
 
@@ -1383,16 +1384,16 @@ const BedsTab = (() => {
     const statusColor = UiUtils.statusColor(bed.status);
     return `
       <div class="bd-header" id="bedDetailHeader" style="--bd-status:${statusColor};">
-        <button type="button" class="btn" id="closeBedDetailBtn">&larr; Beds</button>
+        <button type="button" class="btn" id="closeBedDetailBtn">&larr; Danh sách giường</button>
         <div class="bd-ident">
-          <span class="bd-bed-id">${UiUtils.escapeHtml(bed.bedId)}</span>
+          <span class="bd-bed-id">${UiUtils.bedLabel(bed.bedId)}</span>
           <span class="bd-room">${UiUtils.escapeHtml(bed.room)}</span>
           ${bed.patientName ? `<span class="bd-patient-name-header">${UiUtils.escapeHtml(bed.patientName)}</span>` : ""}
         </div>
-        <span class="status-chip" style="background:${statusColor};">${UiUtils.escapeHtml((bed.status || "UNKNOWN").toUpperCase())}</span>
+        <span class="status-chip" style="background:${statusColor};">${UiUtils.statusLabel(bed.status || "Offline")}</span>
         ${UiUtils.culpritBadgeHtml(bed)}
         ${UiUtils.signalRowHtml(bed)}
-        <div class="bd-updated">Updated ${UiUtils.formatDateTime(bed.lastUpdated)}</div>
+        <div class="bd-updated">Cập nhật ${UiUtils.formatDateTime(bed.lastUpdated)}</div>
       </div>`;
   }
 
@@ -1448,11 +1449,11 @@ const BedsTab = (() => {
             ${fusionSectionHtml(bed)}
           </div>
           <div class="bd-card" id="bedForecastState">
-        <h4>AI forecast (on-chip)</h4>
+        <h4>Dự báo trên thiết bị</h4>
             ${forecastSectionHtml(bed)}
           </div>
           <div class="bd-card" data-cap="bed.control">
-            <h4>Doctor-configurable settings</h4>
+            <h4>Cài đặt chuyên môn</h4>
             ${settingsSectionHtml(bed)}
           </div>
         </div>
@@ -1519,7 +1520,7 @@ const BedsTab = (() => {
 
     const forecast = document.getElementById("bedForecastState");
     if (forecast) {
-      forecast.innerHTML = `<h4>AI forecast (on-chip)</h4>${forecastSectionHtml(bed)}`;
+      forecast.innerHTML = `<h4>Dự báo trên thiết bị</h4>${forecastSectionHtml(bed)}`;
     }
 
     const tare = document.getElementById("tareStatusState");
@@ -1533,9 +1534,9 @@ const BedsTab = (() => {
     if (vitalsTest) vitalsTest.innerHTML = vitalsTestHtml(bed);
     updateVitalsTestButtonState(bed.vitalsTestMode);
     const target = document.getElementById("targetDropsCurrent");
-    if (target) target.textContent = UiUtils.formatMetric(bed.targetDropsPerMin, " dpm");
+    if (target) target.textContent = UiUtils.formatMetric(bed.targetDropsPerMin, " giọt/phút");
     const measured = document.getElementById("targetDropsMeasured");
-    if (measured) measured.textContent = `measured ${UiUtils.formatMetric(bed.dropsPerMin, " dpm")}`;
+    if (measured) measured.textContent = `Đo được ${UiUtils.formatMetric(bed.dropsPerMin, " giọt/phút")}`;
 
     const monitoringOn = bed.monitoring !== false;
     const calibrating = monitoringOn && bed.alertsArmed === false;
@@ -1547,23 +1548,24 @@ const BedsTab = (() => {
     monitoringBlock?.classList.toggle("is-calibrating", collecting);
     const monitoringChip = monitoringBlock?.querySelector(".status-chip");
     if (monitoringChip) {
-      monitoringChip.textContent = collecting ? "COLLECTING DATA" : (monitoringOn ? "MONITORING" : "STANDBY");
+      monitoringChip.textContent = collecting ? "ĐANG THU THẬP" : (monitoringOn ? "ĐANG GIÁM SÁT" : "CHỜ");
       monitoringChip.style.background = collecting ? "#e68a00" : (monitoringOn ? "#1ea050" : "#8a97a8");
     }
     const monitoringDescription = monitoringBlock?.querySelector(".monitoring-state .muted");
     if (monitoringDescription) {
       monitoringDescription.textContent = monitoringOn
         ? (hrRecalibrating
-          ? "Collecting a new HR/SpO2 baseline."
+          ? "Đang thu thập đường cơ sở nhịp tim/SpO₂ mới."
           : calibrating
-          ? "Collecting startup samples. AI alarms remain off until both counters finish."
-          : "AI and alarms are running for this bed.")
-        : "Sensors are read and shown, but no AI and no alarms yet.";
+          ? "Đang thu thập mẫu khởi tạo. Cảnh báo tự động sẽ bật khi cả hai bộ đếm hoàn tất."
+          : "Mô hình và cảnh báo đang hoạt động cho giường này.")
+        : "Dữ liệu cảm biến vẫn hiển thị nhưng mô hình và cảnh báo chưa hoạt động.";
     }
     const dropSamples = Math.max(0, Math.min(20, Number(bed.dropTrainingSamples) || 0));
     const vitalsSamples = hrRecalibrating
       ? Math.max(0, Math.min(20, 20 - Number(bed.hrBaselineSecondsRemaining)))
       : Math.max(0, Math.min(20, Number(bed.vitalsTrainingSamples) || 0));
+    const vitalsRemainingSeconds = Math.max(0, (20 - vitalsSamples) * 2);
     const progress = document.getElementById("monitoringProgress");
     if (progress) progress.style.display = collecting ? "" : "none";
     const dropProgress = document.getElementById("dropTrainingProgress");
@@ -1574,9 +1576,15 @@ const BedsTab = (() => {
     if (dropText) dropText.textContent = `${dropSamples}/20`;
     const vitalsText = document.getElementById("vitalsTrainingText");
     if (vitalsText) vitalsText.textContent = `${vitalsSamples}/20`;
+    const vitalsEstimate = document.getElementById("vitalsTrainingEstimate");
+    if (vitalsEstimate) {
+      vitalsEstimate.textContent = bed.heartRateSignal === false || bed.spo2Signal === false
+        ? "Đang chờ tín hiệu nhịp tim/SpO₂ hợp lệ"
+        : `Khoảng 2 giây/mẫu · còn khoảng ${vitalsRemainingSeconds} giây`;
+    }
     const monitoringBtn = document.getElementById("monitoringBtn");
     if (monitoringBtn) {
-      monitoringBtn.textContent = monitoringOn ? "Pause monitoring" : "Start monitoring";
+      monitoringBtn.textContent = monitoringOn ? "Tạm dừng giám sát" : "Bắt đầu giám sát";
       monitoringBtn.classList.toggle("primary", !monitoringOn);
     }
 
@@ -1593,7 +1601,7 @@ const BedsTab = (() => {
       e.preventDefault();
       const patientName = document.getElementById("patientNameInput").value.trim();
       if (!patientName) {
-        UiUtils.toast("Enter a patient name, or use Discharge to free the bed", true);
+        UiUtils.toast("Hãy nhập tên bệnh nhân hoặc kết thúc theo dõi để giải phóng giường", true);
         return;
       }
       try {
@@ -1601,15 +1609,15 @@ const BedsTab = (() => {
           patientName,
           patientCode: document.getElementById("patientCodeInput").value.trim()
         });
-        UiUtils.toast(`${bed.bedId}: patient updated`);
+        UiUtils.toast(`${UiUtils.bedLabel(bed.bedId)}: đã cập nhật bệnh nhân`);
       } catch (err) {
         UiUtils.toast(err.message, true);
       }
     });
 
     document.getElementById("dischargeBtn")?.addEventListener("click", async () => {
-      if (!(await UiUtils.confirm(`Discharge the patient in ${bed.bedId}?`,
-            { title: "Discharge patient?", confirmLabel: "Discharge", danger: true }))) return;
+      if (!(await UiUtils.confirm(`Kết thúc theo dõi bệnh nhân tại ${UiUtils.bedLabel(bed.bedId)}?`,
+            { title: "Kết thúc theo dõi bệnh nhân?", confirmLabel: "Kết thúc", danger: true }))) return;
       try {
         // Clearing the name is the discharge; the server clears code and
         // admission time with it so nothing is left to misread later.
@@ -1633,11 +1641,11 @@ const BedsTab = (() => {
     // where fitting the whole ward on screen matters more than card size.
     grid.classList.toggle("is-single-room", selectedRoom !== "all");
     grid.innerHTML = beds.length === 0
-      ? `<div class="empty-state">No beds match the current filters.</div>`
+      ? `<div class="empty-state">Không có giường phù hợp bộ lọc.</div>`
       : beds.map(bedCardHtml).join("");
 
     const countEl = document.getElementById("bedsCount");
-    if (countEl) countEl.textContent = beds.length === total ? `${total} beds` : `Showing ${beds.length} of ${total}`;
+    if (countEl) countEl.textContent = beds.length === total ? `${total} giường` : `Hiển thị ${beds.length}/${total}`;
 
     grid.querySelectorAll(".bed-card").forEach((card) => {
       card.addEventListener("click", () => {

@@ -36,12 +36,12 @@ public static class FaultReportEndpoints
         {
             if (beds.Get(bedId) is null)
             {
-                return Results.NotFound(new { error = $"Bed '{bedId}' not found" });
+                return Results.NotFound(new { error = $"Không tìm thấy giường '{bedId}'" });
             }
 
             if (!Enum.TryParse<FaultChannel>(request.Channel ?? "Other", ignoreCase: true, out var channel))
             {
-                return Results.BadRequest(new { error = "channel must be HR, SPO2, FLOW, DROPS or OTHER" });
+                return Results.BadRequest(new { error = "Kênh cảm biến không hợp lệ" });
             }
 
             var note = (request.Note ?? string.Empty).Trim();

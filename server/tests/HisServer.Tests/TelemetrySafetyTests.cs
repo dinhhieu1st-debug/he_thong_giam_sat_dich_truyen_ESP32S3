@@ -47,6 +47,51 @@ public sealed class TelemetrySafetyTests
     }
 
     [Fact]
+    public void MissingDropSensorDoesNotClaimVitalsSignalsAreMissing()
+    {
+        var reading = BedDataParser.Parse("""
+            {"bedId":"TEST-01","room":"Lab","spo2":99,"heart_rate":106,
+             "drop_rate":0,"hr_signal":true,"spo2_signal":true,
+             "flow_signal":true,"drops_signal":false,"monitoring":true,
+             "alerts_armed":true,"final_alert_level":3,"alert_level":3,
+             "patient_branch":true,"line_branch":true,"line_state":0,
+             "vitals_anomaly":true,"drip_anomaly":false}
+            """);
+
+        var alert = VitalsStatusEvaluator.DescribeAlert(
+            reading, VitalsStatusEvaluator.MetricHysteresis.None);
+
+        Assert.Equal("SENSOR_DISCONNECTED", alert.AlertType);
+        Assert.Contains("Mất tín hiệu: cảm biến giọt", alert.Message);
+        Assert.Contains("AI dự báo nguy cơ nhịp tim/SpO₂", alert.Message);
+        Assert.DoesNotContain("mất nhịp tim", alert.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("sinh hiệu bệnh nhân bình thường", alert.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Nhánh sinh hiệu", alert.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Đường truyền dịch bất thường", alert.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void DropOnlyAlertContainsNoVitalsCause()
+    {
+        var reading = BedDataParser.Parse("""
+            {"bedId":"TEST-01","room":"Lab","spo2":99,"heart_rate":82,
+             "drop_rate":0,"hr_signal":true,"spo2_signal":true,
+             "flow_signal":true,"drops_signal":false,"monitoring":true,
+             "alerts_armed":true,"final_alert_level":2,"alert_level":1,
+             "patient_branch":false,"line_branch":true,"line_state":0,
+             "vitals_anomaly":false,"drip_anomaly":true}
+            """);
+
+        var alert = VitalsStatusEvaluator.DescribeAlert(
+            reading, VitalsStatusEvaluator.MetricHysteresis.None);
+
+        Assert.Contains("cảm biến giọt", alert.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("nhịp tim", alert.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("SpO₂", alert.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("sinh hiệu", alert.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void DecimalSensorValuesAreRounded()
     {
         var reading = BedDataParser.Parse("""

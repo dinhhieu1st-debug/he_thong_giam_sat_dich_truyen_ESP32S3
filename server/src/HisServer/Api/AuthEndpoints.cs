@@ -81,7 +81,7 @@ public static class AuthEndpoints
 
             if (!PasswordHasher.Verify(request.CurrentPassword ?? string.Empty, user.PasswordHash))
             {
-                return Results.BadRequest(new { error = "Current password is incorrect" });
+                return Results.BadRequest(new { error = "Mật khẩu hiện tại không đúng" });
             }
 
             var next = request.NewPassword ?? string.Empty;
@@ -94,7 +94,7 @@ public static class AuthEndpoints
             }
             if (next == request.CurrentPassword)
             {
-                return Results.BadRequest(new { error = "New password must differ from the old one" });
+                return Results.BadRequest(new { error = "Mật khẩu mới phải khác mật khẩu cũ" });
             }
 
             await users.SetPasswordAsync(user.UserId, PasswordHasher.Hash(next), mustChange: false);

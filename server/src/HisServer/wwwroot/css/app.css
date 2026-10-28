@@ -654,9 +654,8 @@ body.no-scroll { overflow: hidden; }
   position: fixed; inset: 0; z-index: 90;
   display: flex; align-items: center; justify-content: center;
   padding: 24px;
-  background: rgba(60, 8, 8, 0.55);
-  backdrop-filter: blur(2px);
-  animation: ca-backdrop-pulse 1.2s ease-in-out infinite;
+  background: rgba(38, 45, 56, 0.62);
+  backdrop-filter: blur(4px);
 }
 .critical-alarm.hidden { display: none; }
 
@@ -666,8 +665,8 @@ body.no-scroll { overflow: hidden; }
 }
 
 .ca-panel {
-  background: var(--panel); border-radius: 16px;
-  border: 3px solid var(--critical);
+  background: var(--panel); border-radius: 14px;
+  border: 2px solid var(--critical);
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
   width: min(760px, 100%); max-height: 100%;
   display: flex; flex-direction: column; overflow: hidden;
@@ -675,11 +674,10 @@ body.no-scroll { overflow: hidden; }
 
 .ca-head {
   display: flex; align-items: center; gap: 18px;
-  padding: 18px 24px; background: var(--critical); color: white;
+  padding: 18px 24px; background: #d9363e; color: white;
 }
 .ca-icon {
   width: 56px; height: 56px; flex: 0 0 auto; color: white;
-  animation: ca-icon-blink 0.9s steps(1, end) infinite;
 }
 @keyframes ca-icon-blink {
   0%, 55%   { opacity: 1; }
@@ -692,7 +690,8 @@ body.no-scroll { overflow: hidden; }
 .ca-bed { border-bottom: 1px dashed var(--border); padding-bottom: 16px; margin-bottom: 16px; }
 .ca-bed:last-child { border-bottom: none; padding-bottom: 0; margin-bottom: 0; }
 .ca-bed-head { display: flex; align-items: baseline; gap: 10px; }
-.ca-bed-id { font-size: 24px; font-weight: 700; }
+.ca-bed-id { font-size: 23px; font-weight: 700; }
+.ca-bed-id small { font-size: 13px; font-weight: 600; color: var(--text-dim); margin-right: 4px; }
 .ca-bed-room { font-size: 14px; color: var(--text-dim); }
 .ca-patient-name { font-size: 18px; font-weight: 700; color: var(--text); }
 
@@ -707,6 +706,7 @@ body.no-scroll { overflow: hidden; }
   font-size: 20px; color: var(--text); font-family: 'IBM Plex Mono', monospace;
   margin-right: 4px;
 }
+.ca-vitals .ca-no-signal { font-family: inherit; font-size: 14px; color: var(--critical); }
 
 .ca-actions { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
 .ca-open { background: var(--critical); color: white; border-color: var(--critical); font-weight: 700; }

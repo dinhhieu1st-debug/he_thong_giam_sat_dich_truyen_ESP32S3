@@ -34,12 +34,12 @@ public static class DeviceEndpoints
         {
             if (string.IsNullOrWhiteSpace(request.DeviceId))
             {
-                return Results.BadRequest(new { error = "deviceId is required" });
+                return Results.BadRequest(new { error = "Mã thiết bị là bắt buộc" });
             }
 
             if (await repository.GetAsync(request.DeviceId) is not null)
             {
-                return Results.Conflict(new { error = $"Device '{request.DeviceId}' already exists" });
+                return Results.Conflict(new { error = $"Thiết bị '{request.DeviceId}' đã tồn tại" });
             }
 
             var device = ToRecord(request);
@@ -280,12 +280,12 @@ public static class DeviceEndpoints
         var device = await repository.GetAsync(deviceId);
         if (device is null)
         {
-            return (null, Results.NotFound(new { error = $"Unknown device '{deviceId}'." }));
+            return (null, Results.NotFound(new { error = $"Không tìm thấy thiết bị '{deviceId}'." }));
         }
 
         if (string.IsNullOrWhiteSpace(device.AssignedBedId))
         {
-            return (null, Results.Conflict(new { error = "Device must be assigned to a bed before OTA." }));
+            return (null, Results.Conflict(new { error = "Phải gán thiết bị cho giường trước khi cập nhật OTA." }));
         }
 
         return (device, null);

@@ -21,11 +21,11 @@ const DevicesTab = (() => {
   };
 
   const DEVICE_STATUS_LABEL = {
-    ONLINE: "ONLINE",
-    SENSORFAULT: "SENSOR FAULT",
-    PENDING: "PENDING",
-    WARNING: "WARNING",
-    OFFLINE: "OFFLINE"
+    ONLINE: "TRỰC TUYẾN",
+    SENSORFAULT: "LỖI CẢM BIẾN",
+    PENDING: "CHỜ KẾT NỐI",
+    WARNING: "CẢNH BÁO",
+    OFFLINE: "MẤT KẾT NỐI"
   };
 
   function statusKey(device) {
@@ -239,13 +239,13 @@ const DevicesTab = (() => {
    * in progress, so this label is never wrong even under a stray gateway
    * message). */
   const OTA_LABEL = {
-    Unknown:  { text: "Not checked yet",     cls: "ota-idle" },
-    UpToDate: { text: "Latest version",      cls: "ota-ok" },
-    Available:{ text: "Update available",    cls: "ota-avail" },
-    Starting: { text: "Starting…",           cls: "ota-busy" },
-    Updating: { text: "Installing",          cls: "ota-busy" },
-    Done:     { text: "Update successful",   cls: "ota-ok" },
-    Failed:   { text: "Update failed",       cls: "ota-fail" },
+    Unknown:  { text: "Chưa kiểm tra",       cls: "ota-idle" },
+    UpToDate: { text: "Phiên bản mới nhất",  cls: "ota-ok" },
+    Available:{ text: "Có bản cập nhật",      cls: "ota-avail" },
+    Starting: { text: "Đang khởi tạo…",       cls: "ota-busy" },
+    Updating: { text: "Đang cài đặt",         cls: "ota-busy" },
+    Done:     { text: "Cập nhật thành công",  cls: "ota-ok" },
+    Failed:   { text: "Cập nhật thất bại",    cls: "ota-fail" },
   };
 
   function otaSectionHtml(device) {
@@ -278,26 +278,26 @@ const DevicesTab = (() => {
     const bar = busy
       ? `<div class="ota-bar" data-ota-progress-device="${id}"><div class="ota-bar-fill" data-ota-progress-fill="${id}" style="width:${initialWidth}%;"></div></div>
          <div class="ota-sub" data-ota-progress-text="${id}">${initialText}</div>
-         <div class="ota-warn">Installing firmware — do not disconnect power.</div>`
+         <div class="ota-warn">Đang cài phần mềm — không ngắt nguồn.</div>`
       : "";
 
     const buttons = busy ? "" : `
       <div class="inline-form ota-actions">
-        <button type="button" class="btn" data-ota-check="${id}">Check for update</button>
+        <button type="button" class="btn" data-ota-check="${id}">Kiểm tra cập nhật</button>
         ${state === "Available"
-          ? `<button type="button" class="btn primary" data-ota-update="${id}">Update</button>`
+          ? `<button type="button" class="btn primary" data-ota-update="${id}">Cập nhật</button>`
           : ""}
       </div>`;
 
     return `
       <div class="ota-block">
         <div class="ota-head">
-          <span class="ota-label">Firmware</span>
+          <span class="ota-label">Phần mềm thiết bị</span>
           <span class="ota-state ${spec.cls}">${spec.text}</span>
         </div>
         ${otaMessage ? `<div class="ota-sub">${UiUtils.escapeHtml(otaMessage)}</div>` : ""}
         ${needsBootloaderRescue
-          ? `<div class="ota-warn">This v2 device has no working storage bootloader. Flash the one-time SmartIV v3 bootloader rescue image over J-Link, then future updates can use OTA.</div>`
+          ? `<div class="ota-warn">Thiết bị phiên bản 2 chưa có bộ nạp hỗ trợ lưu trữ. Cần nạp ảnh cứu hộ phiên bản 3 qua J-Link một lần trước khi cập nhật OTA.</div>`
           : ""}
         ${bar}
         ${buttons}
@@ -314,14 +314,14 @@ const DevicesTab = (() => {
           <span class="status-chip" style="background:${color};">${DEVICE_STATUS_LABEL[key] || key}</span>
         </div>
         <div class="meta-row">
-          <span>Bed: ${UiUtils.escapeHtml(device.assignedBedId || "--")}</span>
-          <span>Room: ${UiUtils.escapeHtml(device.room || "--")}</span>
+          <span>Giường: ${UiUtils.escapeHtml(device.assignedBedId || "--")}</span>
+          <span>Phòng: ${UiUtils.escapeHtml(device.room || "--")}</span>
         </div>
         <div class="meta-row">
-          <span>Last data: ${device.lastDataAt ? UiUtils.formatDateTime(device.lastDataAt) : "--"}</span>
+          <span>Dữ liệu gần nhất: ${device.lastDataAt ? UiUtils.formatDateTime(device.lastDataAt) : "--"}</span>
         </div>
         ${device.channelsLost
-          ? `<div class="meta-row device-fault-line">No signal from: ${UiUtils.escapeHtml(device.channelsLost)}</div>`
+          ? `<div class="meta-row device-fault-line">Mất tín hiệu: ${UiUtils.escapeHtml(device.channelsLost)}</div>`
           : ""}
         ${otaSectionHtml(device)}
       </div>`;
@@ -340,8 +340,8 @@ const DevicesTab = (() => {
     return {
       // ESP32-S3 reports the Wi-Fi RSSI in dBm with every telemetry frame.
       detailLinkQuality: UiUtils.formatMetric(device.linkQuality, " dBm"),
-      detailLastSeen:`Last seen: ${UiUtils.formatDateTime(device.lastSeenAt)}`,
-      detailLastData:`Last data: ${device.lastDataAt ? UiUtils.formatDateTime(device.lastDataAt) : "--"}`,
+      detailLastSeen:`Kết nối gần nhất: ${UiUtils.formatDateTime(device.lastSeenAt)}`,
+      detailLastData:`Dữ liệu gần nhất: ${device.lastDataAt ? UiUtils.formatDateTime(device.lastDataAt) : "--"}`,
     };
   }
 
@@ -369,35 +369,34 @@ const DevicesTab = (() => {
     panel.style.display = "block";
     panel.innerHTML = `
       <h3>${UiUtils.escapeHtml(device.deviceId)}</h3>
-      <div class="sub">${UiUtils.escapeHtml(device.deviceType.toUpperCase())} · ${UiUtils.escapeHtml((device.status || "").toUpperCase())}</div>
+      <div class="sub">${UiUtils.escapeHtml(device.deviceType.toUpperCase())} · ${DEVICE_STATUS_LABEL[statusKey(device)] || "CHƯA XÁC ĐỊNH"}</div>
       <div class="metric-row">
-        <div class="metric"><b id="detailLinkQuality">${UiUtils.formatMetric(device.linkQuality, "/255")}</b><span>Link Quality</span></div>
+        <div class="metric"><b id="detailLinkQuality">${UiUtils.formatMetric(device.linkQuality, "/255")}</b><span>Chất lượng kết nối</span></div>
       </div>
       <div class="bed-updated">EUI-64: ${UiUtils.escapeHtml(device.eui64 || "--")}</div>
-      <div class="bed-updated" id="detailLastSeen">Last seen: ${UiUtils.formatDateTime(device.lastSeenAt)}</div>
-      <div class="bed-updated" id="detailLastData">Last data: ${device.lastDataAt ? UiUtils.formatDateTime(device.lastDataAt) : "--"}</div>
+      <div class="bed-updated" id="detailLastSeen">Kết nối gần nhất: ${UiUtils.formatDateTime(device.lastSeenAt)}</div>
+      <div class="bed-updated" id="detailLastData">Dữ liệu gần nhất: ${device.lastDataAt ? UiUtils.formatDateTime(device.lastDataAt) : "--"}</div>
       ${device.channelsLost
-        ? `<div class="bed-updated device-fault-line">No signal from: ${UiUtils.escapeHtml(device.channelsLost)}</div>`
+        ? `<div class="bed-updated device-fault-line">Mất tín hiệu: ${UiUtils.escapeHtml(device.channelsLost)}</div>`
         : ""}
-      <div class="section-title" style="margin-top:14px;">Device log</div>
-      <div id="deviceEvents"><span class="muted">Loading…</span></div>
+      <div class="section-title" style="margin-top:14px;">Nhật ký thiết bị</div>
+      <div id="deviceEvents"><span class="muted">Đang tải…</span></div>
       <form id="editDeviceForm">
-        <label>Assigned Bed</label>
+        <label>Giường được gán</label>
         <input type="text" id="editDeviceBedId" value="${UiUtils.escapeHtml(device.assignedBedId || "")}">
-        <label>Room</label>
+        <label>Phòng</label>
         <input type="text" id="editDeviceRoom" value="${UiUtils.escapeHtml(device.room || "")}">
-        <label>Status</label>
+        <label>Trạng thái</label>
         <div class="bed-updated">
-          Current: ${DEVICE_STATUS_LABEL[statusKey(device)] || (device.status || "").toUpperCase()}
-          — Online, Sensor Fault and Offline are computed automatically from
-          live data and cannot be set here.
+          Hiện tại: ${DEVICE_STATUS_LABEL[statusKey(device)] || (device.status || "").toUpperCase()}
+          — Trực tuyến, lỗi cảm biến và ngoại tuyến được tự động xác định từ dữ liệu trực tiếp.
         </div>
         <select id="editDeviceStatus">
           ${["Pending", "Warning"].map((s) =>
-            `<option value="${s}" ${s.toUpperCase() === (device.status || "").toUpperCase() ? "selected" : ""}>${s}</option>`).join("")}
+            `<option value="${s}" ${s.toUpperCase() === (device.status || "").toUpperCase() ? "selected" : ""}>${s === "Pending" ? "Chờ duyệt" : "Cảnh báo"}</option>`).join("")}
         </select>
-        <button type="submit" class="btn primary">Save</button>
-        <button type="button" class="btn" id="deleteDeviceBtn">Delete Device</button>
+        <button type="submit" class="btn primary">Lưu</button>
+        <button type="button" class="btn" id="deleteDeviceBtn">Xóa thiết bị</button>
       </form>`;
 
     loadDeviceEvents(device.deviceId);
@@ -415,7 +414,7 @@ const DevicesTab = (() => {
           status: document.getElementById("editDeviceStatus").value,
           eui64: device.eui64
         });
-        UiUtils.toast(`${device.deviceId} saved`);
+        UiUtils.toast(`Đã lưu thiết bị ${device.deviceId}`);
         /* The push back over SignalR (DeviceUpdated) lands in State.devices
          * and fires a fresh render(), but renderDetail() only patches the
          * "volatile" fields for a panel already built for this device -
@@ -442,23 +441,21 @@ const DevicesTab = (() => {
         && (Date.now() - new Date(device.lastDataAt).getTime()) < 120000;
 
       const warning = live
-        ? `${device.deviceId} is SENDING DATA right now`
-          + `${device.assignedBedId ? ` for ${device.assignedBedId}` : ""}.\n\n`
-          + `Removing it only deletes this record — the hardware keeps running, `
-          + `and the ESP32-S3 will register it again from its Wi-Fi telemetry. `
-          + `You would then have to assign it to a bed again.\n\n`
-          + `Remove it anyway?`
-        : `Remove the record for ${device.deviceId}?\n\n`
-          + `If the ESP32-S3 is still sending through Wi-Fi, it will reappear as `
-          + `unassigned and need assigning to a bed again.`;
+        ? `${device.deviceId} đang gửi dữ liệu`
+          + `${device.assignedBedId ? ` cho ${UiUtils.bedLabel(device.assignedBedId)}` : ""}.\n\n`
+          + `Thao tác này chỉ xóa bản ghi; thiết bị vẫn hoạt động và sẽ tự đăng ký lại `
+          + `khi gửi dữ liệu Wi-Fi. Sau đó cần gán thiết bị lại cho giường.\n\n`
+          + `Bạn vẫn muốn xóa?`
+        : `Xóa bản ghi của thiết bị ${device.deviceId}?\n\n`
+          + `Nếu ESP32-S3 vẫn gửi dữ liệu qua Wi-Fi, thiết bị sẽ xuất hiện lại ở trạng thái chưa gán.`;
 
-      if (!(await UiUtils.confirm(warning, { title: "Remove device?", confirmLabel: "Remove", danger: true }))) return;
+      if (!(await UiUtils.confirm(warning, { title: "Xóa thiết bị?", confirmLabel: "Xóa", danger: true }))) return;
 
       try {
         await Api.deleteDevice(device.deviceId);
         State.removeDevice(device.deviceId);
         selectedDeviceId = null;
-        UiUtils.toast(`${device.deviceId} removed`);
+        UiUtils.toast(`Đã xóa thiết bị ${device.deviceId}`);
         render();
       } catch (err) {
         UiUtils.toast(err.message, true);
@@ -491,24 +488,24 @@ const DevicesTab = (() => {
         <td class="muted">${d.lastSeenAt ? UiUtils.formatDateTime(d.lastSeenAt) : "—"}</td>
         <td>
           <select class="search-input" data-assign-bed="${UiUtils.escapeHtml(d.deviceId)}" style="max-width:170px;">
-            <option value="">Choose a bed…</option>
+            <option value="">Chọn giường…</option>
             ${beds.map((b) => `<option value="${UiUtils.escapeHtml(b.bedId)}">${UiUtils.escapeHtml(b.bedId)} · ${UiUtils.escapeHtml(b.room)}</option>`).join("")}
           </select>
         </td>
-        <td><button class="btn primary" data-assign-device="${UiUtils.escapeHtml(d.deviceId)}">Assign</button></td>
+        <td><button class="btn primary" data-assign-device="${UiUtils.escapeHtml(d.deviceId)}">Gán</button></td>
       </tr>`).join("");
 
     return `
       <div class="pending-devices">
         <div class="section-title" style="margin-top:0;">
-          New devices waiting to be assigned (${pending.length})
+          Thiết bị mới đang chờ gán (${pending.length})
         </div>
         <div class="muted" style="margin-bottom:8px;">
-          ESP32-S3 devices appear here automatically when their Wi-Fi telemetry
-          reaches the server. Assign one to a bed to start recording its data.
+          ESP32-S3 tự xuất hiện tại đây khi máy chủ nhận được dữ liệu Wi-Fi.
+          Hãy gán thiết bị cho một giường để bắt đầu lưu dữ liệu.
         </div>
         <table class="data-table">
-          <thead><tr><th>Device</th><th>Seen</th><th>Bed</th><th></th></tr></thead>
+          <thead><tr><th>Thiết bị</th><th>Lần cuối</th><th>Giường</th><th></th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
       </div>`;
@@ -518,7 +515,7 @@ const DevicesTab = (() => {
     const select = document.querySelector(`[data-assign-bed="${CSS.escape(deviceId)}"]`);
     const bedId = select ? select.value : "";
     if (!bedId) {
-      UiUtils.toast("Choose a bed first", true);
+      UiUtils.toast("Hãy chọn giường trước", true);
       return;
     }
 
@@ -535,7 +532,7 @@ const DevicesTab = (() => {
         status: "Online",
         eui64: device.eui64 || deviceId
       });
-      UiUtils.toast(`${deviceId} assigned to ${bedId}`);
+      UiUtils.toast(`Đã gán ${deviceId} cho ${UiUtils.bedLabel(bedId)}`);
       State.setDevices(await Api.getDevices());
     } catch (err) {
       UiUtils.toast(err.message, true);
@@ -547,9 +544,9 @@ const DevicesTab = (() => {
    * firmware is this bed on, and when did it change" is the question this page
    * gets asked after an update goes wrong. */
   const FIRMWARE_EVENTS = {
-    FirmwareUpdateStarted: "Firmware update started",
-    FirmwareUpdated:       "Firmware updated",
-    FirmwareUpdateFailed:  "Firmware update failed",
+    FirmwareUpdateStarted: "Đã bắt đầu cập nhật phần mềm",
+    FirmwareUpdated:       "Đã cập nhật phần mềm",
+    FirmwareUpdateFailed:  "Cập nhật phần mềm thất bại",
   };
 
   /* The technician's log. Deliberately not the System Log, which carries SpO2
@@ -567,7 +564,7 @@ const DevicesTab = (() => {
       if (selectedDeviceId !== deviceId) return;
 
       const html = events.length === 0
-        ? `<span class="muted">No events recorded yet.</span>`
+        ? `<span class="muted">Chưa ghi nhận sự kiện.</span>`
         : events.map((e) => `
             <div class="device-event">
               <span class="device-event-type${FIRMWARE_EVENTS[e.eventType] ? " device-event-fw" : ""}">${
@@ -586,7 +583,7 @@ const DevicesTab = (() => {
        * reading with an error because one poll failed is worse than a log that
        * is a few seconds stale. */
       if (!host.querySelector(".device-event")) {
-        host.innerHTML = `<span class="muted">Could not load the device log.</span>`;
+        host.innerHTML = `<span class="muted">Không thể tải nhật ký thiết bị.</span>`;
       }
     }
   }
@@ -646,29 +643,29 @@ const DevicesTab = (() => {
     try {
       images = await Api.otaImages();
     } catch (err) {
-      host.innerHTML = `<span class="muted">Could not read the firmware library.</span>`;
+      host.innerHTML = `<span class="muted">Không thể đọc thư viện phần mềm thiết bị.</span>`;
       return;
     }
 
     if (images.length === 0) {
-      host.innerHTML = `<span class="muted">No images yet. `
-        + `Upload a .ota file so "Check for update" has something to offer.</span>`;
+      host.innerHTML = `<span class="muted">Chưa có tệp phần mềm thiết bị. `
+        + `Hãy tải lên tệp .ota để sử dụng chức năng kiểm tra cập nhật.</span>`;
       return;
     }
 
     host.innerHTML = `
       <table class="data-table">
-        <tr><th>File</th><th>Device</th><th>Version</th><th>Size</th><th></th></tr>
+        <tr><th>Tệp</th><th>Thiết bị</th><th>Phiên bản</th><th>Dung lượng</th><th></th></tr>
         ${images.map((i) => `
           <tr>
             <td><b>${UiUtils.escapeHtml(i.fileName)}</b>
                 <div class="muted">${UiUtils.escapeHtml(i.headerText || "")}</div></td>
             <td>${OTA_KNOWN_MFG[i.manufacturerCode]
                   ? UiUtils.escapeHtml(OTA_KNOWN_MFG[i.manufacturerCode])
-                  : `<span class="ota-fail">unknown code: ${i.manufacturerCode}</span>`}</td>
+                  : `<span class="ota-fail">Mã nhà sản xuất chưa xác định: ${i.manufacturerCode}</span>`}</td>
             <td>v${i.fileVersion}</td>
             <td class="muted">${Math.round(i.sizeBytes / 1024)} KB</td>
-            <td>${i.isProtected ? `<span class="muted">Required bridge</span> ` : ""}<button class="btn" data-ota-del="${UiUtils.escapeHtml(i.fileName)}" data-ota-protected="${i.isProtected ? "1" : "0"}">Delete</button></td>
+            <td>${i.isProtected ? `<span class="muted">Bản cầu nối bắt buộc</span> ` : ""}<button class="btn" data-ota-del="${UiUtils.escapeHtml(i.fileName)}" data-ota-protected="${i.isProtected ? "1" : "0"}">Xóa</button></td>
           </tr>`).join("")}
       </table>`;
 
@@ -679,14 +676,13 @@ const DevicesTab = (() => {
 
         if (protectedImage) {
           if (!(await UiUtils.confirm(
-                     "This image is required by an active OTA policy.\n"
-                     + "Deleting it may break OTA upgrades for legacy firmware.\n"
-                     + "Delete anyway?",
-                     { title: "Delete required bridge image?", confirmLabel: "Delete", danger: true }))) return;
-        } else if (!(await UiUtils.confirm(`Remove ${name} from the firmware library?\n\n`
-                   + `Devices already running this image are unaffected — it just `
-                   + `stops being offered to anything from now on.`,
-                   { title: "Remove firmware image?", confirmLabel: "Remove", danger: true }))) return;
+                     "Tệp này đang được một chính sách OTA sử dụng.\n"
+                     + "Xóa tệp có thể làm gián đoạn cập nhật cho thiết bị dùng phiên bản cũ.\n"
+                     + "Bạn vẫn muốn xóa?",
+                     { title: "Xóa tệp cầu nối bắt buộc?", confirmLabel: "Xóa", danger: true }))) return;
+        } else if (!(await UiUtils.confirm(`Xóa ${name} khỏi thư viện phần mềm thiết bị?\n\n`
+                   + `Thiết bị đang dùng phiên bản này không bị ảnh hưởng, nhưng hệ thống sẽ không cung cấp tệp này cho các lần cập nhật sau.`,
+                   { title: "Xóa tệp phần mềm thiết bị?", confirmLabel: "Xóa", danger: true }))) return;
 
         try {
           await Api.otaDeleteImage(name, protectedImage);
@@ -706,9 +702,9 @@ const DevicesTab = (() => {
         btn.disabled = true;
         try {
           await Api.otaCheck(id);
-          UiUtils.toast(`${id}: checking for a newer firmware`);
+          UiUtils.toast(`${id}: đang kiểm tra phiên bản mới`);
         } catch (err) {
-          UiUtils.toast(`Could not check: ${err.message}`);
+          UiUtils.toast(`Không thể kiểm tra: ${err.message}`);
           btn.disabled = false;
         }
       });
@@ -721,18 +717,18 @@ const DevicesTab = (() => {
          * một lần. Đây là thao tác duy nhất ở trang này có thể làm một giường
          * ngừng theo dõi. */
         if (!(await UiUtils.confirm(
-              `Update the firmware on ${id}?\n\n` +
-              `This takes several minutes and cannot be stopped once started. ` +
-              `Do not disconnect the device's power while it runs.`,
-              { title: "Update firmware?", confirmLabel: "Update", danger: true }))) {
+              `Cập nhật phần mềm cho ${id}?\n\n` +
+              `Quá trình mất vài phút và không thể dừng sau khi bắt đầu. ` +
+              `Không ngắt nguồn thiết bị trong lúc cập nhật.`,
+              { title: "Cập nhật phần mềm thiết bị?", confirmLabel: "Cập nhật", danger: true }))) {
           return;
         }
         btn.disabled = true;
         try {
           await Api.otaUpdate(id);
-          UiUtils.toast(`${id}: update started`);
+          UiUtils.toast(`${id}: đã bắt đầu cập nhật`);
         } catch (err) {
-          UiUtils.toast(`Could not start: ${err.message}`);
+          UiUtils.toast(`Không thể bắt đầu: ${err.message}`);
           btn.disabled = false;
         }
       });
@@ -752,11 +748,11 @@ const DevicesTab = (() => {
     renderPendingBanner();
 
     grid.innerHTML = devices.length === 0
-      ? `<div class="empty-state">No devices match the current filters.</div>`
+      ? `<div class="empty-state">Không có thiết bị phù hợp bộ lọc.</div>`
       : devices.map(deviceCardHtml).join("");
 
     const countEl = document.getElementById("devicesCount");
-    if (countEl) countEl.textContent = devices.length === total ? `${total} devices` : `Showing ${devices.length} of ${total}`;
+    if (countEl) countEl.textContent = devices.length === total ? `${total} thiết bị` : `Hiển thị ${devices.length}/${total}`;
 
     bindOtaButtons(grid);
 
@@ -800,7 +796,7 @@ const DevicesTab = (() => {
   function init() {
     State.on("devices-changed", render);
     State.on("device-discovered", (device) => {
-      UiUtils.toast(`New device joined: ${device.deviceId}`);
+      UiUtils.toast(`Thiết bị mới đã kết nối: ${device.deviceId}`);
     });
 
     applyTypeFilterChip();
@@ -826,8 +822,8 @@ const DevicesTab = (() => {
       try {
         const result = await Api.rescanDevices();
         UiUtils.toast(result.gateways > 0
-          ? `Rescan sent to ${result.gateways} gateway(s)`
-          : "No gateway is connected right now", result.gateways === 0);
+          ? `Đã gửi yêu cầu quét tới ${result.gateways} bộ điều phối`
+          : "Hiện không có bộ điều phối nào kết nối", result.gateways === 0);
         setTimeout(async () => State.setDevices(await Api.getDevices()), 3000);
       } catch (err) {
         UiUtils.toast(err.message, true);
@@ -843,7 +839,7 @@ const DevicesTab = (() => {
                                      .map((b) => b.room)
                                      .filter(Boolean))].sort();
 
-      roomSel.innerHTML = `<option value="">Choose a room…</option>`
+      roomSel.innerHTML = `<option value="">Chọn phòng…</option>`
         + rooms.map((r) => `<option value="${UiUtils.escapeHtml(r)}">${UiUtils.escapeHtml(r)}</option>`).join("");
     }
 
@@ -851,7 +847,7 @@ const DevicesTab = (() => {
       const bedSel = document.getElementById("newDeviceBedId");
       if (!room) {
         bedSel.disabled = true;
-        bedSel.innerHTML = `<option value="">Choose a room first…</option>`;
+        bedSel.innerHTML = `<option value="">Hãy chọn phòng trước…</option>`;
         return;
       }
 
@@ -867,9 +863,9 @@ const DevicesTab = (() => {
         .sort((a, b) => a.bedId.localeCompare(b.bedId));
 
       bedSel.disabled = false;
-      bedSel.innerHTML = `<option value="">No bed assigned</option>`
+      bedSel.innerHTML = `<option value="">Chưa gán giường</option>`
         + beds.map((b) => `<option value="${UiUtils.escapeHtml(b.bedId)}">`
-                        + `${UiUtils.escapeHtml(b.bedId)}${taken.has(b.bedId) ? " · already has a device" : ""}`
+                        + `${UiUtils.bedLabel(b.bedId)}${taken.has(b.bedId) ? " · đã có thiết bị" : ""}`
                         + `</option>`).join("");
     }
 
@@ -879,13 +875,13 @@ const DevicesTab = (() => {
 
     document.getElementById("otaFileInput")?.addEventListener("change", (e) => {
       const file = e.target.files && e.target.files[0];
-      document.getElementById("otaFileName").textContent = file ? file.name : "No file selected";
+      document.getElementById("otaFileName").textContent = file ? file.name : "Chưa chọn tệp";
     });
 
     document.getElementById("otaUploadBtn")?.addEventListener("click", async () => {
       const input = document.getElementById("otaFileInput");
       const file = input.files && input.files[0];
-      if (!file) { UiUtils.toast("No .ota file selected", true); return; }
+      if (!file) { UiUtils.toast("Chưa chọn tệp .ota", true); return; }
 
       const btn = document.getElementById("otaUploadBtn");
       btn.disabled = true;
@@ -893,10 +889,10 @@ const DevicesTab = (() => {
         const image = await Api.otaUploadImage(file);
         /* Echo back what the FILE says, not what it is called - that is the
          * whole point of validating the header server-side. */
-        UiUtils.toast(`Uploaded: ${image.headerText || image.fileName} `
-                    + `(code ${image.manufacturerCode}, v${image.fileVersion})`);
+        UiUtils.toast(`Đã tải lên: ${image.headerText || image.fileName} `
+                    + `(mã ${image.manufacturerCode}, phiên bản ${image.fileVersion})`);
         input.value = "";
-        document.getElementById("otaFileName").textContent = "No file selected";
+        document.getElementById("otaFileName").textContent = "Chưa chọn tệp";
         renderOtaLibrary();
       } catch (err) {
         UiUtils.toast(err.message, true);

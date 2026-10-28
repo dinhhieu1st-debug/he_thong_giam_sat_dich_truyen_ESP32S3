@@ -13,24 +13,24 @@ const DashboardTab = (() => {
         <div class="stripe" style="background:${color};"></div>
         <div class="body">
           <div class="row-top">
-            <div><div class="bed-id">${UiUtils.escapeHtml(bed.bedId)}</div><div class="bed-room">${UiUtils.escapeHtml(bed.room)}</div>${
+            <div><div class="bed-id">${UiUtils.bedLabel(bed.bedId)}</div><div class="bed-room">${UiUtils.escapeHtml(bed.room)}</div>${
               bed.patientName ? `<div class="bed-patient-name">${UiUtils.escapeHtml(bed.patientName)}</div>` : ""}</div>
             <div class="chip-stack">
-              <span class="status-chip" style="background:${color};">${UiUtils.escapeHtml((bed.status || "UNKNOWN").toUpperCase())}</span>
+              <span class="status-chip" style="background:${color};">${UiUtils.statusLabel(bed.status || "Offline")}</span>
               ${UiUtils.culpritBadgeHtml(bed)}
             </div>
           </div>
           <div class="vitals">
-            <div class="vital">SpO2<b>${UiUtils.formatMetric(bed.spo2, "%")}</b></div>
-            <div class="vital">Heart Rate<b>${UiUtils.formatMetric(bed.heartRate, "")}</b></div>
-            <div class="vital">Drip<b>${UiUtils.formatMetric(bed.dripRate, "%")}</b></div>
+            <div class="vital">SpO₂<b>${bed.spo2Signal ? UiUtils.formatMetric(bed.spo2, "%") : "--"}</b></div>
+            <div class="vital">Nhịp tim<b>${bed.heartRateSignal ? UiUtils.formatMetric(bed.heartRate, "") : "--"}</b></div>
+            <div class="vital">Tốc độ giọt<b>${bed.dripRateSignal ? UiUtils.formatMetric(bed.dripRate, "%") : "--"}</b></div>
           </div>
           ${UiUtils.signalRowHtml(bed)}
           ${bed.monitoring === false
-            ? `<div><span class="bed-standby-tag">STANDBY — not monitoring</span></div>`
+            ? `<div><span class="bed-standby-tag">CHỜ — chưa giám sát</span></div>`
             : ""}
-          ${bed.alertMessage ? `<div class="bed-message">${UiUtils.escapeHtml(bed.alertMessage)}</div>` : ""}
-          <div class="bed-updated">Updated ${UiUtils.formatDateTime(bed.lastUpdated)}</div>
+          ${bed.alertMessage ? `<div class="bed-message">${UiUtils.escapeHtml(UiUtils.normalizeAlertMessage(bed.alertMessage))}</div>` : ""}
+          <div class="bed-updated">Cập nhật ${UiUtils.formatDateTime(bed.lastUpdated)}</div>
         </div>
       </div>`;
   }
@@ -42,7 +42,7 @@ const DashboardTab = (() => {
    * cannot be skim-read as a single problem. */
   function alertRowHtml(alert) {
     const color = UiUtils.statusColor(alert.level);
-    const level = (alert.level || "").toUpperCase();
+    const level = UiUtils.statusLabel(alert.level);
     const causes = String(alert.message || "")
       .split(" · ")
       .filter((part) => part.trim() !== "");
@@ -52,7 +52,7 @@ const DashboardTab = (() => {
            data-bed-id="${UiUtils.escapeHtml(alert.bedId)}" style="--alert-color:${color};">
         <div class="dash-alert-head">
           <span class="dash-alert-level">${UiUtils.escapeHtml(level)}</span>
-          <span class="dash-alert-bed">${UiUtils.escapeHtml(alert.bedId)}</span>
+          <span class="dash-alert-bed">${UiUtils.bedLabel(alert.bedId)}</span>
           <span class="dash-alert-room">${UiUtils.escapeHtml(alert.room || "")}</span>
           <span class="dash-alert-time">${UiUtils.formatDateTime(alert.createdAt)}</span>
         </div>
@@ -93,14 +93,14 @@ const DashboardTab = (() => {
 
     const grid = document.getElementById("dashboardGrid");
     grid.innerHTML = total === 0
-      ? `<div class="empty-state">No bed data received yet.</div>`
+      ? `<div class="empty-state">Chưa nhận được dữ liệu giường.</div>`
       : beds.map(bedCardHtml).join("");
 
     const alertsBox = document.getElementById("dashboardAlerts");
     alertsBox.innerHTML = !alertsLoaded
-      ? `<div class="empty-state">Loading…</div>`
+      ? `<div class="empty-state">Đang tải…</div>`
       : recentAlerts.length === 0
-      ? `<div class="empty-state">No recent alerts.</div>`
+      ? `<div class="empty-state">Không có cảnh báo gần đây.</div>`
       : recentAlerts.map(alertRowHtml).join("");
 
     bindOpenBedHandlers(grid);
@@ -109,10 +109,10 @@ const DashboardTab = (() => {
     const connText = document.getElementById("connText");
     const connDot = document.getElementById("connDot");
     if (total === 0) {
-      connText.textContent = "No data yet";
+      connText.textContent = "Chưa có dữ liệu";
       connDot.classList.add("stale");
     } else {
-      connText.textContent = `${total} bed(s) monitored`;
+      connText.textContent = `Đang giám sát ${total} giường`;
       connDot.classList.remove("stale");
     }
   }

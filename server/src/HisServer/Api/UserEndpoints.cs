@@ -41,7 +41,7 @@ public static class UserEndpoints
             var username = (request.Username ?? string.Empty).Trim();
             if (username.Length < 3)
             {
-                return Results.BadRequest(new { error = "Username must be at least 3 characters" });
+                return Results.BadRequest(new { error = "Tên đăng nhập phải có ít nhất 3 ký tự" });
             }
             if ((request.Password ?? string.Empty).Length < MinPasswordLength)
             {
@@ -52,11 +52,11 @@ public static class UserEndpoints
             }
             if (!TryParseRole(request.Role, out var role))
             {
-                return Results.BadRequest(new { error = "Unknown role" });
+                return Results.BadRequest(new { error = "Vai trò không hợp lệ" });
             }
             if (await users.FindByUsernameAsync(username) is not null)
             {
-                return Results.Conflict(new { error = $"Account '{username}' already exists" });
+                return Results.Conflict(new { error = $"Tài khoản '{username}' đã tồn tại" });
             }
 
             var id = await users.CreateAsync(username, PasswordHasher.Hash(request.Password!),
@@ -73,7 +73,7 @@ public static class UserEndpoints
             var role = user.Role;
             if (request.Role is not null && !TryParseRole(request.Role, out role))
             {
-                return Results.BadRequest(new { error = "Unknown role" });
+                return Results.BadRequest(new { error = "Vai trò không hợp lệ" });
             }
 
             var isActive = request.IsActive ?? user.IsActive;
@@ -118,7 +118,7 @@ public static class UserEndpoints
             var self = await AuthEndpoints.CurrentUserAsync(http, users);
             if (self is not null && self.UserId == userId)
             {
-                return Results.BadRequest(new { error = "You cannot delete the account you are signed in with" });
+                return Results.BadRequest(new { error = "Không thể xóa tài khoản đang đăng nhập" });
             }
             await users.DeleteAsync(userId);
             return Results.NoContent();
@@ -135,12 +135,12 @@ public static class UserEndpoints
             if (await users.FindByIdAsync(userId) is null) return Results.NotFound();
             if (!Enum.TryParse<AssignmentScope>(request.ScopeType, ignoreCase: true, out var scope))
             {
-                return Results.BadRequest(new { error = "scopeType must be ROOM or BED" });
+                return Results.BadRequest(new { error = "Loại phân công phải là phòng hoặc giường" });
             }
             var value = (request.ScopeValue ?? string.Empty).Trim();
             if (value.Length == 0)
             {
-                return Results.BadRequest(new { error = "Missing room name or bed id" });
+                return Results.BadRequest(new { error = "Thiếu tên phòng hoặc mã giường" });
             }
 
             await users.AddAssignmentAsync(userId, scope, value);

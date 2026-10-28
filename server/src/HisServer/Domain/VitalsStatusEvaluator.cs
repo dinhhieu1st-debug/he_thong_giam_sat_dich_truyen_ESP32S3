@@ -308,15 +308,28 @@ public static class VitalsStatusEvaluator
 
         if (HasLostSignal(reading))
         {
-            causes.Add(("SENSOR_DISCONNECTED", $"Mất tín hiệu từ: {DescribeLostChannels(reading)} (mất nhịp tim / SpO₂)"));
+            causes.Add(("SENSOR_DISCONNECTED", $"Mất tín hiệu: {DescribeLostChannels(reading)}"));
         }
-        if (reading.PatientBranch)
+        if (reading.PatientBranch &&
+            !reading.Spo2Low && !reading.HeartRateAbnormal &&
+            !reading.AeAlarm && !reading.VitalsAnomaly)
         {
-            causes.Add(("PATIENT_DETERIORATING", "Nhánh sinh hiệu bệnh nhân bất thường"));
+            causes.Add(("PATIENT_DETERIORATING", "Sinh hiệu bệnh nhân bất thường"));
         }
         if (reading.LineBranch)
         {
-            causes.Add(("LINE_FAULT", DescribeLineState(reading)));
+            // LineState=0 means the load-cell cross-check found no line fault.
+            // Do not manufacture the contradictory phrase "check the line —
+            // patient vitals normal" when another branch reports the patient
+            // as abnormal. A drip-model cause is added explicitly below.
+            if (reading.LineState is > 0 || reading.LineBlocked)
+            {
+                causes.Add(("LINE_FAULT", DescribeLineState(reading)));
+            }
+            else if (reading.LineState is null && !reading.DripAnomaly)
+            {
+                causes.Add(("LINE_FAULT", "Đường truyền dịch bất thường"));
+            }
         }
         if (reading.AeAlarm || reading.VitalsAnomaly)
         {
@@ -459,10 +472,10 @@ public static class VitalsStatusEvaluator
     private static string DescribeLostChannels(BedReading reading)
     {
         var lost = new List<string>();
-        if (!reading.HeartRateSignal) lost.Add("HR");
-        if (!reading.Spo2Signal) lost.Add("SpO2");
-        if (!reading.FlowSignal) lost.Add("Flow");
-        if (!reading.DripRateSignal) lost.Add("Drip");
+        if (!reading.HeartRateSignal) lost.Add("cảm biến nhịp tim");
+        if (!reading.Spo2Signal) lost.Add("cảm biến SpO₂");
+        if (!reading.FlowSignal) lost.Add("cảm biến lưu lượng");
+        if (!reading.DripRateSignal) lost.Add("cảm biến giọt");
         return string.Join(", ", lost);
     }
 }

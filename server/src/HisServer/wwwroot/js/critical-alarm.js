@@ -31,10 +31,30 @@ const CriticalAlarm = (() => {
   }
 
   function causesOf(bed) {
-    return String(bed.alertMessage || "Tình trạng nguy cấp")
+    const causes = UiUtils.normalizeAlertMessage(bed.alertMessage || "Tình trạng nguy cấp")
       .split(" · ")
       .filter((c) => c.trim() !== "")
       .map((c) => window.VI ? window.VI.translate(c) : c);
+
+    // Khi đã có nguyên nhân cụ thể, bỏ mô tả nhánh tổng quát để tránh lặp
+    // như "Mất tín hiệu HR/SpO₂" + "Nhánh sinh hiệu bất thường".
+    const hasSpecificVitalsCause = causes.some((cause) =>
+      /nhịp tim|spo[₂2]|sinh hiệu.*(cao|thấp|nguy)|mất tín hiệu[^·]*(nhịp tim|spo[₂2])/i.test(cause));
+    const hasSpecificLineCause = causes.some((cause) =>
+      /tắc|chảy tự do|tốc độ giọt|cảm biến giọt/i.test(cause));
+
+    return causes.filter((cause) => {
+      if (hasSpecificVitalsCause && /nhánh sinh hiệu.*bất thường/i.test(cause)) return false;
+      if (hasSpecificLineCause && /nhánh đường truyền|cần kiểm tra đường truyền/i.test(cause)) return false;
+      return true;
+    });
+  }
+
+  function metric(value, signal, suffix = "") {
+    if (signal === false || value == null || Number(value) <= 0) {
+      return `<b class="ca-no-signal">Mất tín hiệu</b>`;
+    }
+    return `<b>${UiUtils.formatMetric(value, suffix)}</b>`;
   }
 
   function hazardIconSvg() {
@@ -51,25 +71,25 @@ const CriticalAlarm = (() => {
     return `
       <div class="ca-bed">
         <div class="ca-bed-head">
-          <span class="ca-bed-id">${UiUtils.escapeHtml(bed.bedId)}</span>
-          <span class="ca-bed-room">${UiUtils.escapeHtml(bed.room || "")}</span>
+          <span class="ca-bed-id">${UiUtils.bedLabel(bed.bedId)}</span>
+          ${bed.room ? `<span class="ca-bed-room">Khu vực: ${UiUtils.escapeHtml(bed.room)}</span>` : ""}
           ${bed.patientName ? `<span class="ca-patient-name">${UiUtils.escapeHtml(bed.patientName)}</span>` : ""}
         </div>
         <ul class="ca-causes">
           ${causesOf(bed).map((c) => `<li>${UiUtils.escapeHtml(c)}</li>`).join("")}
         </ul>
         <div class="ca-vitals">
-          <span><b>${UiUtils.formatMetric(bed.spo2, "%")}</b> SpO2</span>
-          <span><b>${UiUtils.formatMetric(bed.heartRate, "")}</b> bpm</span>
-          <span><b>${UiUtils.formatMetric(bed.dripRate, "%")}</b> tốc độ giọt</span>
+          <span>${metric(bed.spo2, bed.spo2Signal, "%")} SpO₂</span>
+          <span>${metric(bed.heartRate, bed.heartRateSignal)} nhịp/phút</span>
+          <span>${metric(bed.dripRate, bed.dripRateSignal, "%")} tốc độ giọt</span>
         </div>
         <div class="ca-actions">
           <button type="button" class="btn ca-open" data-bed-id="${UiUtils.escapeHtml(bed.bedId)}">
-            Mở ${UiUtils.escapeHtml(bed.bedId)}
+            Xem chi tiết giường
           </button>
           <button type="button" class="btn ca-ack" data-bed-id="${UiUtils.escapeHtml(bed.bedId)}"
                   title="Chỉ đóng bảng toàn màn hình; cảnh báo vẫn chưa được xác nhận trong trang Cảnh báo.">
-            Đóng bảng cảnh báo
+            Đóng thông báo
           </button>
         </div>
       </div>`;
@@ -98,12 +118,12 @@ const CriticalAlarm = (() => {
         <div class="ca-body">
           ${queue.map(bedBlockHtml).join("")}
         </div>
-        <div class="ca-foot">
+        ${plural ? `<div class="ca-foot">
           <button type="button" class="btn ca-ack-all"
                   title="Chỉ đóng các bảng này; cảnh báo vẫn cần được xác nhận trong trang Cảnh báo.">
-            Đóng tất cả bảng cảnh báo
+            Đóng tất cả thông báo
           </button>
-        </div>
+        </div>` : ""}
       </div>`;
     overlay.classList.remove("hidden");
 
@@ -120,7 +140,7 @@ const CriticalAlarm = (() => {
       btn.addEventListener("click", () => dismiss(btn.getAttribute("data-bed-id")));
     });
 
-    overlay.querySelector(".ca-ack-all").addEventListener("click", () => {
+    overlay.querySelector(".ca-ack-all")?.addEventListener("click", () => {
       queue.slice().forEach((bed) => dismiss(bed.bedId));
     });
   }

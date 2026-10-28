@@ -11,6 +11,13 @@ const UiUtils = (() => {
     return STATUS_COLOR[(status || "").toUpperCase()] || "#8a97a8";
   }
 
+  function statusLabel(status) {
+    return ({ STABLE: "Ổn định", WARNING: "Cảnh báo", CRITICAL: "Nguy cấp", OFFLINE: "Mất kết nối",
+      ONLINE: "Trực tuyến", PENDING: "Chờ kết nối", SENSORFAULT: "Lỗi cảm biến", SENSOR_FAULT: "Lỗi cảm biến",
+      INFO: "Thông tin", INFORMATION: "Thông tin", ERROR: "Lỗi", DEBUG: "Gỡ lỗi" })
+      [(status || "").toUpperCase()] || "Không xác định";
+  }
+
   /* AI v2: WHICH SIDE is at fault.
    *
    * This is the single most useful thing on the card, and it is what v1 could
@@ -32,13 +39,13 @@ const UiUtils = (() => {
     const patient = bed.patientBranch || (!hasBranches && bed.alertLevel === 2);
     const bothCritical = both && (bed.finalAlertLevel === 3 || bed.finalAlertLevel == null);
     const spec = both || (!hasBranches && bed.alertLevel === 3)
-      ? { cls: bothCritical ? "culprit-critical" : "culprit-line", text: "LINE + PATIENT",
-          hint: "Both the infusion line and the patient's vitals are abnormal at the same time — suspected fluid overload." }
+      ? { cls: bothCritical ? "culprit-critical" : "culprit-line", text: "ĐƯỜNG TRUYỀN + SINH HIỆU",
+          hint: "Đường truyền và sinh hiệu cùng bất thường; cần kiểm tra nguy cơ quá tải dịch." }
       : patient
-      ? { cls: "culprit-patient", text: "PATIENT",
-          hint: "The patient's vitals are abnormal. The infusion line is behaving normally." }
-      : { cls: "culprit-line", text: "IV LINE",
-          hint: "The infusion line needs checking. The patient's vitals are normal." };
+      ? { cls: "culprit-patient", text: "SINH HIỆU",
+          hint: "Sinh hiệu bất thường; đường truyền đang hoạt động bình thường." }
+      : { cls: "culprit-line", text: "ĐƯỜNG TRUYỀN",
+          hint: "Cần kiểm tra đường truyền; sinh hiệu đang bình thường." };
 
     return `<span class="culprit-badge ${spec.cls}" title="${UiUtils.escapeHtml(spec.hint)}">${spec.text}</span>`;
   }
@@ -47,6 +54,23 @@ const UiUtils = (() => {
     const div = document.createElement("div");
     div.textContent = text == null ? "" : String(text);
     return div.innerHTML;
+  }
+
+  function bedLabel(value) {
+    const id = String(value ?? "").replace(/^BED[-_\s]*/i, "");
+    return `Giường ${escapeHtml(id || "--")}`;
+  }
+
+  // Làm sạch các cảnh báo đã được lưu bởi phiên bản máy chủ cũ. Phiên bản đó
+  // từng nối cứng "(mất nhịp tim / SpO₂)" vào mọi lỗi mất tín hiệu, kể cả khi
+  // kênh duy nhất bị mất là cảm biến giọt. Không sửa các cảnh báo đa nguyên
+  // nhân hợp lệ; chỉ thay đúng mẫu câu sai đã biết.
+  function normalizeAlertMessage(value) {
+    return String(value ?? "")
+      .replace(
+        /Mất tín hiệu(?:\s+từ)?:\s*(?:Drip|cảm biến giọt)\s*\(mất nhịp tim\s*\/\s*SpO[₂2]\)/gi,
+        "Mất tín hiệu: cảm biến giọt")
+      .replace(/Mất tín hiệu(?:\s+từ)?:\s*Drip\b/gi, "Mất tín hiệu: cảm biến giọt");
   }
 
   function formatDateTime(value) {
@@ -65,14 +89,14 @@ const UiUtils = (() => {
   // at a glance without opening the Alerts tab.
   function signalRowHtml(bed) {
     const channels = [
-      ["HR", bed.heartRateSignal],
-      ["SpO2", bed.spo2Signal],
-      ["Flow", bed.flowSignal],
-      ["Drip", bed.dripRateSignal],
-      ["Line", !bed.lineBlocked]
+      ["Nhịp tim", bed.heartRateSignal],
+      ["SpO₂", bed.spo2Signal],
+      ["Cân", bed.flowSignal],
+      ["Giọt", bed.dripRateSignal],
+      ["Đường truyền", !bed.lineBlocked]
     ];
     return `<div class="signal-row">${channels.map(([label, ok]) =>
-      `<span class="signal-dot ${ok ? "ok" : "lost"}" title="${label}: ${ok ? (label === "Line" ? "Line OK" : "Signal OK") : (label === "Line" ? "Blocked / free-flow" : "No signal")}">${label}</span>`
+      `<span class="signal-dot ${ok ? "ok" : "lost"}" title="${label}: ${ok ? "Tín hiệu tốt" : (label === "Đường truyền" ? "Tắc hoặc chảy tự do" : "Mất tín hiệu")}">${label}</span>`
     ).join("")}</div>`;
   }
 
@@ -125,7 +149,7 @@ const UiUtils = (() => {
    * message may contain "\n\n" to separate paragraphs, matching how the
    * existing confirm() call sites already wrote their text. */
   function confirm(message, opts = {}) {
-    const { title = "Confirm", confirmLabel = "Confirm", cancelLabel = "Cancel", danger = false } = opts;
+    const { title = "Xác nhận", confirmLabel = "Xác nhận", cancelLabel = "Hủy", danger = false } = opts;
     return new Promise((resolve) => {
       const backdrop = document.createElement("div");
       backdrop.className = "modal-backdrop";
@@ -161,7 +185,7 @@ const UiUtils = (() => {
    * above. Returns a Promise<string|null> - null means cancelled, matching
    * what prompt() itself returns. */
   function prompt(message, opts = {}) {
-    const { title = "Enter a value", defaultValue = "", placeholder = "",
+    const { title = "Nhập giá trị", defaultValue = "", placeholder = "",
             inputType = "text", confirmLabel = "OK" } = opts;
     return new Promise((resolve) => {
       const backdrop = document.createElement("div");
@@ -173,7 +197,7 @@ const UiUtils = (() => {
           <input type="${escapeHtml(inputType)}" id="uiPromptInput"
                  placeholder="${escapeHtml(placeholder)}" value="${escapeHtml(defaultValue)}">
           <div class="modal-actions">
-            <button type="button" class="btn" id="uiPromptCancelBtn">Cancel</button>
+            <button type="button" class="btn" id="uiPromptCancelBtn">Hủy</button>
             <button type="submit" class="btn primary">${escapeHtml(confirmLabel)}</button>
           </div>
         </form>`;
@@ -260,11 +284,11 @@ const UiUtils = (() => {
           || !Number.isFinite(Number(rawValue))) return null;
       const difference = Number(aiValue) - Number(rawValue);
       const absolute = Math.abs(difference);
-      if (absolute === 0) return `AI input matches raw sensor (${rawValue}${unit})`;
+      if (absolute === 0) return `Dữ liệu mô hình khớp cảm biến (${rawValue}${unit})`;
       const percent = Number(rawValue) !== 0 ? absolute * 100 / Math.abs(Number(rawValue)) : null;
-      const amount = percentagePoints ? `${absolute} percentage points` : `${absolute}${unit}`;
-      return `AI input ${aiValue}${unit}; raw sensor ${rawValue}${unit}; `
-        + `${difference > 0 ? "higher" : "lower"} by ${amount}`
+      const amount = percentagePoints ? `${absolute} điểm phần trăm` : `${absolute}${unit}`;
+      return `Dữ liệu mô hình ${aiValue}${unit}; cảm biến ${rawValue}${unit}; `
+        + `${difference > 0 ? "cao hơn" : "thấp hơn"} ${amount}`
         + (percent != null ? ` (${percent.toFixed(1)}%)` : "");
     }
 
@@ -272,17 +296,17 @@ const UiUtils = (() => {
       if (measured == null || target == null || Number(target) <= 0) return null;
       const difference = Number(measured) - Number(target);
       const percent = Math.abs(difference) * 100 / Number(target);
-      if (difference === 0) return `Measured ${measured} dpm matches target ${target} dpm`;
-      return `Measured ${measured} dpm; target ${target} dpm; `
-        + `${difference > 0 ? "higher" : "lower"} by ${Math.abs(difference)} dpm (${percent.toFixed(1)}%)`;
+      if (difference === 0) return `Đo được ${measured} giọt/phút, đúng mục tiêu ${target} giọt/phút`;
+      return `Đo được ${measured} giọt/phút; mục tiêu ${target} giọt/phút; `
+        + `${difference > 0 ? "cao hơn" : "thấp hơn"} ${Math.abs(difference)} giọt/phút (${percent.toFixed(1)}%)`;
     }
 
     function baselineDetail(value, baseline, unit) {
       if (value == null || baseline == null || Number(baseline) === 0) return null;
       const difference = Number(value) - Number(baseline);
       const percent = Math.abs(difference) * 100 / Math.abs(Number(baseline));
-      return `Compared with baseline ${baseline}${unit}: ${difference === 0 ? "no deviation"
-        : `${difference > 0 ? "higher" : "lower"} by ${Math.abs(difference)}${unit} (${percent.toFixed(1)}%)`}`;
+      return `So với đường cơ sở ${baseline}${unit}: ${difference === 0 ? "không lệch"
+        : `${difference > 0 ? "cao hơn" : "thấp hơn"} ${Math.abs(difference)}${unit} (${percent.toFixed(1)}%)`}`;
     }
 
     // Alert levels are verdicts received from the device/server. The UI only
@@ -291,6 +315,11 @@ const UiUtils = (() => {
     const dripLevel = [1, 2, 3].includes(Number(bed.serverDropLevel)) ? Number(bed.serverDropLevel) : null;
     const patientActive = bed.patientBranch || (vitalsLevel != null && vitalsLevel > 1);
     const lineActive = bed.lineBranch || (dripLevel != null && dripLevel > 1);
+    const vitalsSignalsValid = bed.heartRateSignal !== false && bed.spo2Signal !== false
+      && Number(bed.heartRate) > 0 && Number(bed.spo2) > 0;
+    const dripSignalValid = bed.dripRateSignal !== false && Number(bed.dropsPerMin) > 0;
+    const vitalsModelActive = (bed.aeAlarm || bed.vitalsAnomaly) && vitalsSignalsValid;
+    const dripModelActive = bed.dripAnomaly && dripSignalValid;
 
     // Once a device reports alertLevel at all (v2 firmware), it has already
     // weighed LineBlocked against the load cell and made its own line
@@ -299,24 +328,24 @@ const UiUtils = (() => {
     // "bag running low = blocked line" alarm the load cell exists to remove.
     const deviceJudgedLine = bed.alertLevel != null;
 
-    if (patientActive && (!bed.heartRateSignal || !bed.spo2Signal)) {
+    if (patientActive && (bed.heartRateSignal === false || bed.spo2Signal === false)) {
       const lost = [];
-      if (!bed.heartRateSignal) lost.push("Heart rate");
-      if (!bed.spo2Signal) lost.push("SpO2");
+      if (bed.heartRateSignal === false) lost.push("Nhịp tim");
+      if (bed.spo2Signal === false) lost.push("SpO₂");
       causes.push({
         type: "patient", level: 3, sensor: "MAX30102", channel: lost.join(" / "),
-        reason: "Sensor signal is OFF / disconnected; no valid measurement is reaching the AI",
-        value: "--", signal: "OFF"
+        reason: "Mất kết nối cảm biến; mô hình không nhận được phép đo hợp lệ",
+        value: "--", signal: "MẤT"
       });
     }
 
     if (patientActive && bed.spo2Low && bed.spo2Signal) {
       const evaluatedSpo2 = bed.aiInputSpo2 != null ? Number(bed.aiInputSpo2) : bed.spo2;
       causes.push({
-        type: "patient", level: vitalsLevel, sensor: "MAX30102", channel: "SpO2",
-        reason: "AI-evaluated SpO2 is outside the accepted limit or learned baseline",
+        type: "patient", level: vitalsLevel, sensor: "MAX30102", channel: "SpO₂",
+        reason: "SpO₂ do mô hình đánh giá nằm ngoài giới hạn hoặc lệch đường cơ sở",
         value: evaluatedSpo2 != null ? `${evaluatedSpo2}%` : "--",
-        threshold: "below 90% or at least 15% from learned baseline",
+        threshold: "dưới 90% hoặc lệch đường cơ sở ít nhất 15%",
         comparison: inputDetail(evaluatedSpo2, bed.spo2, "%", true)
       });
     }
@@ -324,86 +353,98 @@ const UiUtils = (() => {
     if (patientActive && bed.heartRateAbnormal && bed.heartRateSignal) {
       const evaluatedHeartRate = bed.aiInputHeartRate != null
         ? Number(bed.aiInputHeartRate) : bed.heartRate;
-      let reason = "Heart rate differs from the learned baseline";
+      let reason = "Nhịp tim lệch đường cơ sở đã học";
       if (evaluatedHeartRate != null && bed.hrBaselineBpm != null) {
-        if (evaluatedHeartRate > bed.hrBaselineBpm) reason = "AI-evaluated heart rate is higher than the learned baseline";
-        else if (evaluatedHeartRate < bed.hrBaselineBpm) reason = "AI-evaluated heart rate is lower than the learned baseline";
+        if (evaluatedHeartRate > bed.hrBaselineBpm) reason = "Nhịp tim do mô hình đánh giá cao hơn đường cơ sở";
+        else if (evaluatedHeartRate < bed.hrBaselineBpm) reason = "Nhịp tim do mô hình đánh giá thấp hơn đường cơ sở";
       }
       causes.push({
-        type: "patient", level: vitalsLevel, sensor: "MAX30102", channel: "Heart rate", reason,
-        value: evaluatedHeartRate != null ? `${evaluatedHeartRate} bpm` : "--",
-        baseline: bed.hrBaselineBpm != null ? `${bed.hrBaselineBpm} bpm` : null,
-        threshold: "below 45, above 150, or at least 15% from baseline",
-        comparison: inputDetail(evaluatedHeartRate, bed.heartRate, " bpm"),
-        baselineComparison: baselineDetail(evaluatedHeartRate, bed.hrBaselineBpm, " bpm")
+        type: "patient", level: vitalsLevel, sensor: "MAX30102", channel: "Nhịp tim", reason,
+        value: evaluatedHeartRate != null ? `${evaluatedHeartRate} nhịp/phút` : "--",
+        baseline: bed.hrBaselineBpm != null ? `${bed.hrBaselineBpm} nhịp/phút` : null,
+        threshold: "dưới 45, trên 150 hoặc lệch đường cơ sở ít nhất 15%",
+        comparison: inputDetail(evaluatedHeartRate, bed.heartRate, " nhịp/phút"),
+        baselineComparison: baselineDetail(evaluatedHeartRate, bed.hrBaselineBpm, " nhịp/phút")
       });
     }
 
-    if (patientActive && !bed.spo2Low && !bed.heartRateAbnormal && bed.heartRateSignal && bed.spo2Signal) {
+    if (patientActive && !bed.spo2Low && !bed.heartRateAbnormal
+        && vitalsSignalsValid && !vitalsModelActive) {
       causes.push({
-        type: "patient", level: vitalsLevel, sensor: "MAX30102", channel: "HR / SpO2",
-        reason: "Vitals Decision Tree reported an abnormal combined pattern",
-        value: `${bed.aiInputHeartRate ?? "--"} bpm / ${bed.aiInputSpo2 ?? "--"}%`,
-        comparison: `Raw sensor ${bed.heartRate ?? "--"} bpm / ${bed.spo2 ?? "--"}%`
+        type: "patient", level: vitalsLevel, sensor: "MAX30102", channel: "Nhịp tim / SpO₂",
+        reason: "Mô hình quyết định phát hiện mẫu sinh hiệu bất thường",
+        value: `${bed.aiInputHeartRate ?? "--"} nhịp/phút / ${bed.aiInputSpo2 ?? "--"}%`,
+        comparison: `Cảm biến ${bed.heartRate ?? "--"} nhịp/phút / ${bed.spo2 ?? "--"}%`
       });
     }
 
     // Infusion line / drop side. dropsPerMin vs targetDropsPerMin only WRITES
     // "too fast"/"too slow" - it is never what decides this branch fires.
-    if (lineActive || (bed.lineBlocked && !deviceJudgedLine)) {
+    const verifiedLineState = [2, 3, 4, 5].includes(Number(bed.lineState));
+    const physicalLineCause = verifiedLineState
+      || (bed.lineBlocked && dripSignalValid)
+      || (lineActive && !bed.dripAnomaly && dripSignalValid);
+    if (physicalLineCause) {
       const measured = bed.dropsPerMin;
       const target = bed.targetDropsPerMin;
-      let reason = "Infusion line needs checking";
+      let reason = "Cần kiểm tra đường truyền dịch";
       if (measured != null && target != null && target > 0 && measured !== target) {
-        reason = measured > target ? "Drop rate too fast" : "Drop rate too slow";
+        reason = measured > target ? "Tốc độ giọt quá nhanh" : "Tốc độ giọt quá chậm";
       }
-      if (bed.lineState === 2) reason = "Occlusion / blocked tube";
-      else if (bed.lineState === 3) reason = "Free flow / drops dangerously fast";
-      else if (bed.lineState === 5) reason = "IV bag empty";
-      else if (bed.lineState === 4) reason = "Photodiode drop sensor fault";
-      else if (measured === 0) reason = "No drops detected / infusion flow stopped";
+      if (bed.lineState === 2) reason = "Tắc đường truyền";
+      else if (bed.lineState === 3) reason = "Chảy tự do; tốc độ giọt nguy hiểm";
+      else if (bed.lineState === 5) reason = "Túi dịch đã hết";
+      else if (bed.lineState === 4) reason = "Lỗi cảm biến giọt quang điện";
+      else if (measured === 0) reason = "Không phát hiện giọt; dòng dịch đã dừng";
       causes.push({
         type: "line", level: dripLevel,
-        sensor: "Photodiode drop sensor",
-        channel: "Drop rate", reason,
-        value: measured != null ? `${measured} dpm` : "--",
-        target: target != null ? `${target} dpm` : "--",
+        sensor: "Cảm biến giọt quang điện",
+        channel: "Tốc độ giọt", reason,
+        value: measured != null ? `${measured} giọt/phút` : "--",
+        target: target != null ? `${target} giọt/phút` : "--",
         comparison: targetDetail(measured, target),
-        weight: bed.remainingMl != null ? `${bed.remainingMl} ml remaining`
-          : (bed.weightG != null ? `${bed.weightG} g on load cell` : null),
-        signal: bed.dripRateSignal ? "ON" : "OFF / no drop-sensor signal"
+        weight: bed.remainingMl != null ? `Còn ${bed.remainingMl} ml`
+          : (bed.weightG != null ? `${bed.weightG} g trên cảm biến cân` : null),
+        signal: bed.dripRateSignal ? "CÓ" : "MẤT TÍN HIỆU CẢM BIẾN GIỌT"
       });
     }
 
-    if (bed.aeAlarm || bed.vitalsAnomaly) {
-      causes.push({ type: "ai", severity: "warning", sensor: "AI (Decision Tree)", channel: "HR + SpO2",
-        reason: `5-second patient risk classified as level ${vitalsLevel || "warning"}`,
+    // Chỉ dùng kết luận tổng hợp của mô hình khi thiết bị không gửi cờ chỉ rõ
+    // kênh bất thường. Nếu đã biết SpO₂ hoặc nhịp tim sai, các mục phía trên
+    // đã giải thích đầy đủ và không nên đếm thêm một "nguyên nhân AI" trùng lặp.
+    if (vitalsModelActive && !bed.spo2Low && !bed.heartRateAbnormal) {
+      causes.push({ type: "ai", severity: "warning", sensor: "Mô hình cây quyết định", channel: "Nhịp tim + SpO₂",
+        reason: `Nguy cơ sinh hiệu trong 5 giây được xếp mức ${vitalsLevel || "cảnh báo"}`,
         value: bed.aiInputHeartRate != null || bed.aiInputSpo2 != null
-          ? `${bed.aiInputHeartRate ?? "--"} bpm / ${bed.aiInputSpo2 ?? "--"}%` : "--",
-        comparison: `Raw sensor ${bed.heartRate ?? "--"} bpm / ${bed.spo2 ?? "--"}%` });
+          ? `${bed.aiInputHeartRate ?? "--"} nhịp/phút / ${bed.aiInputSpo2 ?? "--"}%` : "--",
+        comparison: `Cảm biến ${bed.heartRate ?? "--"} nhịp/phút / ${bed.spo2 ?? "--"}%` });
     }
-    if (bed.dripAnomaly) {
-      causes.push({ type: "ai", severity: "warning", sensor: "AI (drip forecaster)", channel: "Drop rate",
-        reason: "Infusion flow changing unexpectedly",
-        value: bed.dropsPerMin != null ? `${bed.dropsPerMin} dpm` : "--",
+    // Tương tự, trạng thái vật lý đã xác định (tắc, chảy tự do, hết dịch,
+    // lỗi cảm biến) có giá trị chẩn đoán cao hơn cảnh báo mô hình tổng quát.
+    if (dripModelActive && !physicalLineCause) {
+      causes.push({ type: "ai", severity: "warning", sensor: "Mô hình dự báo giọt", channel: "Tốc độ giọt",
+        reason: "Dòng dịch thay đổi bất thường",
+        value: bed.dropsPerMin != null ? `${bed.dropsPerMin} giọt/phút` : "--",
         comparison: targetDetail(bed.dropsPerMin, bed.targetDropsPerMin),
-        weight: bed.remainingMl != null ? `${bed.remainingMl} ml remaining` : null });
+        weight: bed.remainingMl != null ? `Còn ${bed.remainingMl} ml` : null });
     }
 
     // Signal loss is only its own listed cause for a device too old to
     // report alertLevel - see VitalsStatusEvaluator.HasLostSignal, which is
     // only read on that same fallback path. Newer firmware still shows lost
     // signal in Sensor channels, it just does not count as an alert cause.
-    if (!deviceJudgedLine) {
-      const lost = [];
-      if (!bed.heartRateSignal) lost.push("Heart rate");
-      if (!bed.spo2Signal) lost.push("SpO2");
-      if (!bed.flowSignal) lost.push("Flow");
-      if (!bed.dripRateSignal) lost.push("Drip");
-      if (lost.length > 0) {
-        causes.push({ type: "sensor", severity: "warning", sensor: "Sensor", channel: lost.join(", "),
-          reason: "No signal", value: "--" });
+    // Các kênh đường truyền được báo riêng, tuyệt đối không ghép với HR/SpO₂.
+    // Cảnh báo mất sinh hiệu đã được thêm ở đầu hàm nên không lặp lại tại đây.
+    const lostLineSensors = [];
+    if (lineActive || !deviceJudgedLine) {
+      if (bed.flowSignal === false) lostLineSensors.push("Cảm biến cân");
+      if (bed.dripRateSignal === false && Number(bed.lineState) !== 4) {
+        lostLineSensors.push("Cảm biến giọt");
       }
+    }
+    if (lostLineSensors.length > 0) {
+      causes.push({ type: "sensor", severity: "warning", sensor: "Cảm biến đường truyền",
+        channel: lostLineSensors.join(", "), reason: "Mất tín hiệu", value: "--" });
     }
 
     return causes;
@@ -416,23 +457,23 @@ const UiUtils = (() => {
   // type code alone, it does not reconstruct full cause detail that was
   // never stored.
   const ALERT_TYPE_INFO = {
-    SPO2_LOW_CRITICAL: { source: "Patient vitals", sensor: "MAX30102", channel: "SpO2" },
-    SPO2_LOW: { source: "Patient vitals", sensor: "MAX30102", channel: "SpO2" },
-    HEART_RATE_ABNORMAL: { source: "Patient vitals", sensor: "MAX30102", channel: "Heart rate" },
-    PATIENT_DETERIORATING: { source: "Patient vitals", sensor: "MAX30102", channel: "HR + SpO2" },
-    LINE_FAULT: { source: "Infusion line", sensor: "Photodiode drop sensor", channel: "Drop rate" },
-    LINE_BLOCKED: { source: "Infusion line", sensor: "Photodiode drop sensor", channel: "Drop rate" },
-    FLUID_OVERLOAD_SUSPECTED: { source: "Infusion line + Patient vitals", sensor: "Photodiode + MAX30102", channel: "Combined" },
-    AE_ALARM: { source: "AI model", sensor: "AI (Decision Tree)", channel: "HR + SpO2" },
-    DRIP_MODEL_ANOMALY: { source: "AI model", sensor: "AI (drip forecaster)", channel: "Drop rate" },
-    VITALS_MODEL_ANOMALY: { source: "AI model", sensor: "AI (Decision Tree)", channel: "5-second HR/SpO2 risk" },
-    SENSOR_DISCONNECTED: { source: "Sensor", sensor: "Sensor", channel: "Signal" },
-    CRITICAL: { source: "ESP32-S3", sensor: "On-chip fusion", channel: "Combined" },
-    WARNING: { source: "ESP32-S3", sensor: "On-chip fusion", channel: "Combined" },
-    VITAL_WARNING: { source: "Patient vitals", sensor: "MAX30102", channel: "Combined" }
+    SPO2_LOW_CRITICAL: { source: "Sinh hiệu", sensor: "MAX30102", channel: "SpO₂" },
+    SPO2_LOW: { source: "Sinh hiệu", sensor: "MAX30102", channel: "SpO₂" },
+    HEART_RATE_ABNORMAL: { source: "Sinh hiệu", sensor: "MAX30102", channel: "Nhịp tim" },
+    PATIENT_DETERIORATING: { source: "Sinh hiệu", sensor: "MAX30102", channel: "Nhịp tim + SpO₂" },
+    LINE_FAULT: { source: "Đường truyền", sensor: "Cảm biến giọt quang điện", channel: "Tốc độ giọt" },
+    LINE_BLOCKED: { source: "Đường truyền", sensor: "Cảm biến giọt quang điện", channel: "Tốc độ giọt" },
+    FLUID_OVERLOAD_SUSPECTED: { source: "Đường truyền + sinh hiệu", sensor: "Cảm biến giọt + MAX30102", channel: "Tổng hợp" },
+    AE_ALARM: { source: "Mô hình trí tuệ nhân tạo", sensor: "Mô hình cây quyết định", channel: "Nhịp tim + SpO₂" },
+    DRIP_MODEL_ANOMALY: { source: "Mô hình trí tuệ nhân tạo", sensor: "Mô hình dự báo giọt", channel: "Tốc độ giọt" },
+    VITALS_MODEL_ANOMALY: { source: "Mô hình trí tuệ nhân tạo", sensor: "Mô hình cây quyết định", channel: "Nguy cơ sinh hiệu 5 giây" },
+    SENSOR_DISCONNECTED: { source: "Cảm biến", sensor: "Cảm biến", channel: "Tín hiệu" },
+    CRITICAL: { source: "ESP32-S3", sensor: "Bộ tổng hợp trên thiết bị", channel: "Tổng hợp" },
+    WARNING: { source: "ESP32-S3", sensor: "Bộ tổng hợp trên thiết bị", channel: "Tổng hợp" },
+    VITAL_WARNING: { source: "Sinh hiệu", sensor: "MAX30102", channel: "Tổng hợp" }
   };
   function describeAlertType(alertType) {
-    return ALERT_TYPE_INFO[alertType] || { source: "Device", sensor: "ESP32-S3", channel: "—" };
+    return ALERT_TYPE_INFO[alertType] || { source: "Thiết bị", sensor: "ESP32-S3", channel: "—" };
   }
 
   // Per-tab filter state persisted across reloads. Namespaced under
@@ -451,7 +492,7 @@ const UiUtils = (() => {
   }
 
   return {
-    statusColor, culpritBadgeHtml, escapeHtml, formatDateTime, formatMetric, signalRowHtml, toast, confirm, prompt,
+    statusColor, statusLabel, bedLabel, normalizeAlertMessage, culpritBadgeHtml, escapeHtml, formatDateTime, formatMetric, signalRowHtml, toast, confirm, prompt,
     getToastHistory, getUnseenErrorCount, markToastHistorySeen,
     severityCompare, loadFilterState, saveFilterState,
     VITALS_LIMITS, buildAlertCauses, describeAlertType

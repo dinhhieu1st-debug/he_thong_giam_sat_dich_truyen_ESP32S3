@@ -22,9 +22,9 @@ const NotificationHistory = (() => {
     const panel = document.getElementById("notificationPanel");
     const history = UiUtils.getToastHistory();
     panel.innerHTML = `
-      <div class="notification-panel-head">Notifications</div>
+      <div class="notification-panel-head">Thông báo</div>
       ${history.length === 0
-        ? `<div class="notification-row muted">Nothing yet this session.</div>`
+        ? `<div class="notification-row muted">Chưa có thông báo trong phiên này.</div>`
         : history.map(rowHtml).join("")}`;
   }
 

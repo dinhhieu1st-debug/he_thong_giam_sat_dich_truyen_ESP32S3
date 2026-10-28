@@ -32,7 +32,7 @@ public static class PatientEndpoints
         {
             if (store.Get(bedId) is null)
             {
-                return Results.NotFound(new { error = $"Bed '{bedId}' not found" });
+                return Results.NotFound(new { error = $"Không tìm thấy giường '{bedId}'" });
             }
 
             var name = string.IsNullOrWhiteSpace(request.PatientName)

@@ -5,17 +5,17 @@
  * so"; a heart rate would not change what they put in the toolbox. */
 const FaultsTab = (() => {
   const CHANNEL_LABEL = {
-    HR: "Heart rate sensor",
-    SPO2: "SpO2 sensor",
-    FLOW: "Load cell / scale",
-    DROPS: "Drop sensor",
-    OTHER: "Other"
+    HR: "Cảm biến nhịp tim",
+    SPO2: "Cảm biến SpO₂",
+    FLOW: "Cảm biến cân",
+    DROPS: "Cảm biến giọt",
+    OTHER: "Khác"
   };
 
   const STATUS_LABEL = {
-    OPEN: "Open",
-    IN_PROGRESS: "In progress",
-    RESOLVED: "Resolved"
+    OPEN: "Đang chờ",
+    IN_PROGRESS: "Đang xử lý",
+    RESOLVED: "Đã xử lý"
   };
 
   let reports = [];
@@ -61,8 +61,8 @@ const FaultsTab = (() => {
     return `
       <tr>
         <td>
-          <b>${UiUtils.escapeHtml(r.bedId)}</b>
-          <div class="muted">${UiUtils.escapeHtml(r.deviceId || "no device assigned")}</div>
+          <b>${UiUtils.bedLabel(r.bedId)}</b>
+          <div class="muted">${UiUtils.escapeHtml(r.deviceId || "Chưa gán thiết bị")}</div>
         </td>
         <td>${UiUtils.escapeHtml(CHANNEL_LABEL[r.channel] || r.channel)}</td>
         <td>${UiUtils.escapeHtml(r.note || "—")}</td>
@@ -76,8 +76,8 @@ const FaultsTab = (() => {
           ${r.resolutionNote ? `<div class="muted">${UiUtils.escapeHtml(r.resolutionNote)}</div>` : ""}
         </td>
         <td style="text-align:right; white-space:nowrap;">
-          ${canClaim ? `<button class="btn" data-claim="${r.reportId}">Take it</button>` : ""}
-          ${canResolve ? `<button class="btn primary" data-resolve="${r.reportId}">Resolve</button>` : ""}
+          ${canClaim ? `<button class="btn" data-claim="${r.reportId}">Nhận xử lý</button>` : ""}
+          ${canResolve ? `<button class="btn primary" data-resolve="${r.reportId}">Hoàn tất</button>` : ""}
         </td>
       </tr>`;
   }
@@ -87,7 +87,7 @@ const FaultsTab = (() => {
     if (!host) return;
 
     if (error) {
-      host.innerHTML = `<div class="empty-state">Could not load fault reports: ${UiUtils.escapeHtml(error)}</div>`;
+      host.innerHTML = `<div class="empty-state">Không thể tải báo cáo sự cố: ${UiUtils.escapeHtml(error)}</div>`;
       return;
     }
 
@@ -95,25 +95,25 @@ const FaultsTab = (() => {
 
     host.innerHTML = `
       <div class="toolbar">
-        <input class="search-input" id="faultSearch" placeholder="Search bed, device or note..." value="${UiUtils.escapeHtml(searchTerm)}">
-        <button class="chip ${showResolved ? "" : "active"}" data-filter-open>Open</button>
-        <button class="chip ${showResolved ? "active" : ""}" data-filter-all>Including resolved</button>
+        <input class="search-input" id="faultSearch" placeholder="Tìm giường, thiết bị hoặc ghi chú..." value="${UiUtils.escapeHtml(searchTerm)}">
+        <button class="chip ${showResolved ? "" : "active"}" data-filter-open>Đang mở</button>
+        <button class="chip ${showResolved ? "active" : ""}" data-filter-all>Gồm đã xử lý</button>
       </div>
       <div class="chip-row">
-        <button class="chip ${channelFilter === "all" ? "active" : ""}" data-channel="all">All parts</button>
+        <button class="chip ${channelFilter === "all" ? "active" : ""}" data-channel="all">Tất cả bộ phận</button>
         ${Object.entries(CHANNEL_LABEL).map(([key, label]) =>
           `<button class="chip ${channelFilter === key ? "active" : ""}" data-channel="${key}">${UiUtils.escapeHtml(label)}</button>`
         ).join("")}
       </div>
-      <span class="muted">Showing ${visible.length} of ${reports.length}</span>
+        <span class="muted">Hiển thị ${visible.length}/${reports.length}</span>
       ${reports.length === 0
-        ? `<div class="empty-state">Nothing reported. Nurses raise these from the bed detail screen.</div>`
+        ? `<div class="empty-state">Chưa có sự cố được báo.</div>`
         : visible.length === 0
-          ? `<div class="empty-state">No fault reports match the current filters.</div>`
+          ? `<div class="empty-state">Không có sự cố phù hợp bộ lọc.</div>`
           : `<table class="data-table">
              <thead><tr>
-               <th>Bed / device</th><th>Part</th><th>Reported problem</th>
-               <th>Reported by</th><th>Status</th><th></th>
+               <th>Giường / thiết bị</th><th>Bộ phận</th><th>Sự cố</th>
+               <th>Người báo</th><th>Trạng thái</th><th></th>
              </tr></thead>
              <tbody>${visible.map(rowHtml).join("")}</tbody>
            </table>`}`;
@@ -144,17 +144,17 @@ const FaultsTab = (() => {
 
     host.querySelectorAll("[data-claim]").forEach((btn) => {
       btn.addEventListener("click", async () => {
-        await act(() => Api.claimFaultReport(btn.getAttribute("data-claim")), "Assigned to you");
+        await act(() => Api.claimFaultReport(btn.getAttribute("data-claim")), "Đã nhận xử lý");
       });
     });
 
     host.querySelectorAll("[data-resolve]").forEach((btn) => {
       btn.addEventListener("click", async () => {
-        const note = await UiUtils.prompt("What fixed it? (optional)",
-          { title: "Resolve fault report", placeholder: "What fixed it?", confirmLabel: "Resolve" });
+        const note = await UiUtils.prompt("Nội dung khắc phục (không bắt buộc)",
+          { title: "Hoàn tất xử lý sự cố", placeholder: "Nội dung khắc phục", confirmLabel: "Hoàn tất" });
         if (note === null) return;   // cancelled, as opposed to left blank
         await act(() => Api.resolveFaultReport(btn.getAttribute("data-resolve"), note),
-                  "Marked as resolved");
+                  "Đã đánh dấu là đã xử lý");
       });
     });
   }

@@ -82,7 +82,15 @@ void OledDisplay::update() {
 
   smallText(1,16,"G/P"); smallText(66,16,"TG");
   largeValue(18,16,state.dropsPerMinute>0?String(state.dropsPerMinute,0):String("--"));
-  String gap="--";if(state.dropIntervalMs){float seconds=state.dropIntervalMs/1000.0f;gap=seconds<10?String(seconds,1):String(seconds,0);}
+  // Hiển thị khoảng giọt đã lọc thay vì khoảng thô gần nhất. Một xung quang
+  // bị bỏ sót làm khoảng thô tăng thành 2x/3x và khiến OLED nhảy dù tốc độ
+  // truyền thực tế không đổi. Chỉ hiện sau khi có đủ cửa sổ tối thiểu để tránh
+  // một vài giọt đầu quyết định toàn bộ giá trị.
+  String gap="--";
+  if(state.dropTrainingSamples>=5&&state.dropRateIntervalMs){
+    float seconds=state.dropRateIntervalMs/1000.0f;
+    gap=seconds<10?String(seconds,1):String(seconds,0);
+  }
   largeValue(84,16,gap);
 
   smallText(1,32,"KG"); smallText(66,32,"MUC");

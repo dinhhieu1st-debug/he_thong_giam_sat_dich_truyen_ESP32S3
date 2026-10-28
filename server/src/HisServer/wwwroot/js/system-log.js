@@ -35,9 +35,9 @@ const SystemLogTab = (() => {
       <tr>
         <td>${UiUtils.formatDateTime(entry.occurredAt)}</td>
         <td>${UiUtils.escapeHtml(entry.category)}</td>
-        <td>${UiUtils.escapeHtml(entry.bedId)}</td>
+        <td>${UiUtils.bedLabel(entry.bedId)}</td>
         <td>${UiUtils.escapeHtml(entry.room || "--")}</td>
-        <td><span class="status-chip" style="background:${color};">${UiUtils.escapeHtml(entry.level)}</span></td>
+        <td><span class="status-chip" style="background:${color};">${UiUtils.statusLabel(entry.level)}</span></td>
         <td>${UiUtils.escapeHtml(entry.message)}</td>
       </tr>`;
   }
@@ -45,14 +45,14 @@ const SystemLogTab = (() => {
   function render() {
     const items = visibleItems();
     document.getElementById("logTableBody").innerHTML = items.length === 0
-      ? `<tr><td colspan="6" class="empty-state">No log entries match the current filters.</td></tr>`
+      ? `<tr><td colspan="6" class="empty-state">Không có nhật ký phù hợp bộ lọc.</td></tr>`
       : items.map(rowHtml).join("");
 
     const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
     document.getElementById("logPagination").innerHTML = `
-      <button class="btn small" id="logPrev" ${page <= 1 ? "disabled" : ""}>Prev</button>
+      <button class="btn small" id="logPrev" ${page <= 1 ? "disabled" : ""}>Trước</button>
       <span>Page ${page} / ${totalPages} (${totalCount} total)</span>
-      <button class="btn small" id="logNext" ${page >= totalPages ? "disabled" : ""}>Next</button>`;
+      <button class="btn small" id="logNext" ${page >= totalPages ? "disabled" : ""}>Sau</button>`;
 
     document.getElementById("logPrev")?.addEventListener("click", () => { page = Math.max(1, page - 1); load(); });
     document.getElementById("logNext")?.addEventListener("click", () => { page += 1; load(); });

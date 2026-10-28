@@ -54,15 +54,15 @@ const AppRoute = (() => {
 
 (async function main() {
   const titles = {
-    dashboard: "Dashboard",
-    beds: "Beds & Rooms",
-    alerts: "Alerts",
-    devices: "Devices",
-    "system-log": "System Log",
-    profile: "My shift",
-    users: "Users",
-    faults: "Fault reports",
-    directory: "Bed directory"
+    dashboard: "Tổng quan",
+    beds: "Giường và phòng",
+    alerts: "Cảnh báo",
+    devices: "Thiết bị",
+    "system-log": "Nhật ký hệ thống",
+    profile: "Ca trực của tôi",
+    users: "Tài khoản",
+    faults: "Báo cáo sự cố",
+    directory: "Danh mục giường"
   };
 
   /* Where each role lands. Everyone used to arrive at the Dashboard; for a
@@ -156,7 +156,7 @@ const AppRoute = (() => {
     // with no clue why - the tab modules below still init() and render an
     // empty grid, which reads exactly like "no beds exist" instead of "the
     // request failed". Surface it, and say what to do about it.
-    UiUtils.toast("Could not load bed data — check your connection and reload the page.", true);
+      UiUtils.toast("Không thể tải dữ liệu giường. Hãy kiểm tra kết nối và tải lại trang.", true);
   }
 
   /* Ward modules only exist for roles that can see the ward - their DOM is

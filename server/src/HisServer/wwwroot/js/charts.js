@@ -162,7 +162,7 @@ const Charts = (() => {
       return `
         <div class="chart-card${sevClass}">
           <div class="chart-head"><span class="chart-label">${escapeXml(label)}</span></div>
-          <div class="chart-empty">No data in this period</div>
+          <div class="chart-empty">Không có dữ liệu trong khoảng này</div>
         </div>`;
     }
 
@@ -235,9 +235,9 @@ const Charts = (() => {
           <text x="${VB_W - PAD_R}" y="${VB_H - 5}" class="chart-axis" text-anchor="end">${escapeXml(tEnd)}</text>
         </svg>
         <div class="chart-foot">
-          <span>min <b>${vMin.toFixed(decimals)}</b></span>
-          <span>avg <b>${vAvg.toFixed(decimals)}</b></span>
-          <span>max <b>${vMax.toFixed(decimals)}</b></span>
+          <span>nhỏ nhất <b>${vMin.toFixed(decimals)}</b></span>
+          <span>trung bình <b>${vAvg.toFixed(decimals)}</b></span>
+          <span>lớn nhất <b>${vMax.toFixed(decimals)}</b></span>
           <span>${processedPoints.length} pts</span>
         </div>
       </div>`;

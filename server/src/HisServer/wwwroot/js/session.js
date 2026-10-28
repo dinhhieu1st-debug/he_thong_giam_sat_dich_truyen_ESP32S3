@@ -26,9 +26,9 @@ const Session = (() => {
   };
 
   const ROLE_LABEL = {
-    NURSE: "Nurse",
-    TECHNICIAN: "Technician",
-    ADMIN: "Administrator"
+    NURSE: "Điều dưỡng",
+    TECHNICIAN: "Kỹ thuật viên",
+    ADMIN: "Quản trị viên"
   };
 
   async function load() {
@@ -96,20 +96,20 @@ const Session = (() => {
     backdrop.className = "modal-backdrop";
     backdrop.innerHTML = `
       <form class="modal-card" id="pwForm">
-        <h3>${forced ? "Set a new password" : "Change password"}</h3>
+        <h3>${forced ? "Đặt mật khẩu mới" : "Đổi mật khẩu"}</h3>
         ${forced ? `<p class="muted" style="font-size:12.5px; margin:0 0 6px;">
-          Your current password was issued by an administrator. Choose your own before using the console.
+          Mật khẩu hiện tại do quản trị viên cấp. Hãy đặt mật khẩu riêng trước khi sử dụng hệ thống.
         </p>` : ""}
-        <label for="pwCurrent">Current password</label>
+        <label for="pwCurrent">Mật khẩu hiện tại</label>
         <input type="password" id="pwCurrent" autocomplete="current-password" required>
-        <label for="pwNew">New password (at least 8 characters)</label>
+        <label for="pwNew">Mật khẩu mới (ít nhất 8 ký tự)</label>
         <input type="password" id="pwNew" autocomplete="new-password" minlength="8" required>
-        <label for="pwConfirm">Confirm new password</label>
+        <label for="pwConfirm">Xác nhận mật khẩu mới</label>
         <input type="password" id="pwConfirm" autocomplete="new-password" minlength="8" required>
         <div class="form-error" id="pwError"></div>
         <div class="modal-actions">
-          ${forced ? "" : `<button type="button" class="btn" id="pwCancel">Cancel</button>`}
-          <button type="submit" class="btn primary">Save</button>
+          ${forced ? "" : `<button type="button" class="btn" id="pwCancel">Hủy</button>`}
+          <button type="submit" class="btn primary">Lưu</button>
         </div>
       </form>`;
     document.body.appendChild(backdrop);
@@ -124,7 +124,7 @@ const Session = (() => {
       e.preventDefault();
       const next = backdrop.querySelector("#pwNew").value;
       if (next !== backdrop.querySelector("#pwConfirm").value) {
-        errorBox.textContent = "The two new passwords do not match";
+        errorBox.textContent = "Hai mật khẩu mới không khớp";
         errorBox.style.display = "block";
         return;
       }
@@ -132,7 +132,7 @@ const Session = (() => {
         await Api.changePassword(backdrop.querySelector("#pwCurrent").value, next);
         if (me) me.mustChangePassword = false;
         backdrop.remove();
-        UiUtils.toast("Password changed");
+      UiUtils.toast("Đã đổi mật khẩu");
         resolveDone();
       } catch (err) {
         errorBox.textContent = err.message;

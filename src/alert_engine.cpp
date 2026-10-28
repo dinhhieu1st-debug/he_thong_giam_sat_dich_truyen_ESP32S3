@@ -5,7 +5,13 @@
 #include "vitals_ai_port.h"
 
 namespace {
-constexpr uint8_t ABNORMAL_REQUIRED=2, RECOVERY_REQUIRED=3, FORECAST_WINDOW=20;
+// Tốc độ giọt chỉ được đánh giá khi có giọt mới; giữ hai khoảng bất thường để
+// không làm chậm cảnh báo ở tốc độ truyền thấp. Sinh hiệu cập nhật khoảng
+// 500 ms/lần nên dùng bốn mẫu riêng, tương đương khoảng hai giây, nhằm loại
+// cảnh báo chớp tắt một giây. Ngưỡng nguy hiểm tuyệt đối vẫn được fuse() xử lý
+// trực tiếp và không bị trì hoãn bởi bộ lọc này.
+constexpr uint8_t ABNORMAL_REQUIRED=2, RECOVERY_REQUIRED=3;
+constexpr uint8_t VITALS_CHANGE_REQUIRED=4, FORECAST_WINDOW=20;
 vitals_ai_result_t ai{};
 uint32_t lastDropSeen, lastBuzzerToggle;
 uint32_t selfTestStarted;
@@ -32,7 +38,10 @@ uint8_t stableVitalsLevel(uint8_t candidate){
   if(candidate==state.vitalsLevel){vitalsCandidateLevel=candidate;vitalsCandidateStreak=0;return state.vitalsLevel;}
   if(candidate!=vitalsCandidateLevel){vitalsCandidateLevel=candidate;vitalsCandidateStreak=1;}
   else if(vitalsCandidateStreak<255)vitalsCandidateStreak++;
-  const uint8_t required=candidate==3?2:3;
+  // Yêu cầu tối thiểu bốn kết quả liên tiếp cho thay đổi do mô hình/sinh hiệu
+  // thông thường. Ngưỡng tuyệt đối nguy hiểm vẫn được fuse() kiểm tra trực tiếp
+  // bằng hardVitals, nên việc tăng bộ lọc không che mất tình trạng khẩn cấp.
+  const uint8_t required=VITALS_CHANGE_REQUIRED;
   if(vitalsCandidateStreak>=required){state.vitalsLevel=candidate;vitalsCandidateStreak=0;}
   return state.vitalsLevel;
 }

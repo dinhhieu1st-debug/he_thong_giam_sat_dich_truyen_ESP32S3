@@ -29,16 +29,16 @@ const ProfileTab = (() => {
   function bedRow(bed) {
     const patient = bed.patientName
       ? `${UiUtils.escapeHtml(bed.patientName)}${bed.patientCode ? ` <span class="muted">· ${UiUtils.escapeHtml(bed.patientCode)}</span>` : ""}`
-      : `<span class="muted">Empty bed</span>`;
+      : `<span class="muted">Giường trống</span>`;
 
     return `
       <tr data-bed-id="${UiUtils.escapeHtml(bed.bedId)}" class="profile-bed-row">
-        <td><b>${UiUtils.escapeHtml(bed.bedId)}</b>${bed.mine
-              ? ` <span class="chip active" style="font-size:10px;padding:1px 6px;">mine</span>`
+        <td><b>${UiUtils.bedLabel(bed.bedId)}</b>${bed.mine
+              ? ` <span class="chip active" style="font-size:10px;padding:1px 6px;">được giao</span>`
               : ""}<div class="muted">${UiUtils.escapeHtml(bed.room)}</div></td>
         <td>${patient}</td>
         <td>${statusChip(bed.status)}</td>
-        <td>${bed.alertMessage ? UiUtils.escapeHtml(bed.alertMessage.split(" · ")[0]) : "<span class='muted'>—</span>"}</td>
+        <td>${bed.alertMessage ? UiUtils.escapeHtml(UiUtils.normalizeAlertMessage(bed.alertMessage).split(" · ")[0]) : "<span class='muted'>—</span>"}</td>
         <td class="muted">${bed.lastUpdated ? UiUtils.formatDateTime(bed.lastUpdated) : "—"}</td>
       </tr>`;
   }
@@ -48,11 +48,11 @@ const ProfileTab = (() => {
     if (!host) return;
 
     if (error) {
-      host.innerHTML = `<div class="empty-state">Could not load your shift: ${UiUtils.escapeHtml(error)}</div>`;
+      host.innerHTML = `<div class="empty-state">Không thể tải thông tin ca trực: ${UiUtils.escapeHtml(error)}</div>`;
       return;
     }
     if (!data) {
-      host.innerHTML = `<div class="empty-state">Loading…</div>`;
+      host.innerHTML = `<div class="empty-state">Đang tải…</div>`;
       return;
     }
 
@@ -70,14 +70,14 @@ const ProfileTab = (() => {
      *     empty - an empty "Responsible for" invited the question "why do
      *     I have nothing" every time, for a role that was never meant to
      *     have anything here. */
-    const scopeLabel = u.role === "TECHNICIAN" ? "Equipment duty" : "Responsible for";
+    const scopeLabel = u.role === "TECHNICIAN" ? "Phụ trách thiết bị" : "Phạm vi phụ trách";
     const scopeEmptyReason = u.role === "TECHNICIAN"
-      ? "No equipment areas assigned yet — an administrator assigns them on the Users tab."
-      : "No rooms or beds assigned yet — an administrator assigns them on the Users tab.";
+      ? "Chưa được phân công khu vực thiết bị; quản trị viên có thể phân công trong mục Tài khoản."
+      : "Chưa được phân công phòng hoặc giường; quản trị viên có thể phân công trong mục Tài khoản.";
 
     const scope = [
-      ...data.rooms.map((r) => `<span class="chip active">Room ${UiUtils.escapeHtml(r)}</span>`),
-      ...data.individualBeds.map((b) => `<span class="chip active">${UiUtils.escapeHtml(b)}</span>`)
+      ...data.rooms.map((r) => `<span class="chip active">Phòng ${UiUtils.escapeHtml(r)}</span>`),
+        ...data.individualBeds.map((b) => `<span class="chip active">${UiUtils.bedLabel(b)}</span>`)
     ].join(" ");
 
     /* An empty roster is a normal state (nobody has been assigned yet), not an
@@ -95,18 +95,18 @@ const ProfileTab = (() => {
      * question "why does it say I have no beds?" every time. */
     const wardHtml = !Session.can("ward.view") ? "" : `
       <div class="stat-row" style="margin-top:18px;">
-        <div class="stat-tile"><div class="value">${s.mine}<span class="muted" style="font-size:60%;"> / ${s.total}</span></div><div class="label">Beds assigned to me</div></div>
-        <div class="stat-tile"><div class="value">${s.occupied}</div><div class="label">Occupied</div></div>
-        <div class="stat-tile critical"><div class="value">${s.critical}</div><div class="label">Critical</div></div>
-        <div class="stat-tile warning"><div class="value">${s.warning}</div><div class="label">Warning</div></div>
+        <div class="stat-tile"><div class="value">${s.mine}<span class="muted" style="font-size:60%;"> / ${s.total}</span></div><div class="label">Giường được giao</div></div>
+        <div class="stat-tile"><div class="value">${s.occupied}</div><div class="label">Đang sử dụng</div></div>
+        <div class="stat-tile critical"><div class="value">${s.critical}</div><div class="label">Nguy cấp</div></div>
+        <div class="stat-tile warning"><div class="value">${s.warning}</div><div class="label">Cảnh báo</div></div>
       </div>
 
-      <div class="section-title">Beds in the ward${
-        s.mine > 0 ? ` <span class="muted" style="font-weight:400;">— yours are marked and listed first</span>` : ""}</div>
+        <div class="section-title">Giường trong khoa${
+        s.mine > 0 ? ` <span class="muted" style="font-weight:400;">— giường được giao hiển thị trước</span>` : ""}</div>
       ${data.beds.length === 0
-        ? `<div class="empty-state">No beds in the ward yet.</div>`
+        ? `<div class="empty-state">Chưa có giường trong khoa.</div>`
         : `<table class="data-table">
-             <thead><tr><th>Bed</th><th>Patient</th><th>Status</th><th>Warning</th><th>Updated</th></tr></thead>
+             <thead><tr><th>Giường</th><th>Bệnh nhân</th><th>Trạng thái</th><th>Cảnh báo</th><th>Cập nhật</th></tr></thead>
              <tbody>${data.beds.map(bedRow).join("")}</tbody>
            </table>`}`;
 
@@ -116,10 +116,10 @@ const ProfileTab = (() => {
           <h3>${UiUtils.escapeHtml(u.fullName || u.username)}</h3>
           <span class="chip active">${UiUtils.escapeHtml(Session.ROLE_LABEL[u.role] || u.role)}</span>
         </div>
-        <div class="kv"><span>Account</span><b>${UiUtils.escapeHtml(u.username)}</b></div>
-        <div class="kv"><span>Last sign-in</span><b>${u.lastLoginAt ? UiUtils.formatDateTime(u.lastLoginAt) : "—"}</b></div>
+        <div class="kv"><span>Tài khoản</span><b>${UiUtils.escapeHtml(u.username)}</b></div>
+        <div class="kv"><span>Đăng nhập gần nhất</span><b>${u.lastLoginAt ? UiUtils.formatDateTime(u.lastLoginAt) : "—"}</b></div>
         ${scopeRowHtml}
-        <button type="button" class="btn" id="changePasswordBtn" style="margin-top:12px;">Change password</button>
+        <button type="button" class="btn" id="changePasswordBtn" style="margin-top:12px;">Đổi mật khẩu</button>
       </div>
 
       ${wardHtml}`;

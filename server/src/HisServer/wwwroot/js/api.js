@@ -13,16 +13,16 @@ const Api = (() => {
      * errors instead of saying the obvious thing: you are signed out. */
     if (response.status === 401) {
       location.href = "/login.html";
-      throw new Error("Your session has expired");
+      throw new Error("Phiên đăng nhập đã hết hạn");
     }
 
     if (response.status === 403) {
-      throw new Error("You do not have permission for that action");
+      throw new Error("Bạn không có quyền thực hiện thao tác này");
     }
 
     if (!response.ok) {
       const text = await response.text().catch(() => "");
-      throw new Error(`${method} ${path} failed: ${response.status} ${text}`);
+      throw new Error(`Yêu cầu ${method} ${path} thất bại: ${response.status} ${text}`);
     }
 
     if (response.status === 204) {

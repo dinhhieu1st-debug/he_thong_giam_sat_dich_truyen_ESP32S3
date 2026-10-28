@@ -48,7 +48,7 @@ const UsersTab = (() => {
       : bedDirectory.map((b) => b.bedId).sort();
 
     if (values.length === 0) {
-      return `<option value="">No ${scope === "ROOM" ? "rooms" : "beds"} in the directory yet</option>`;
+      return `<option value="">Chưa có ${scope === "ROOM" ? "phòng" : "giường"} trong danh mục</option>`;
     }
     return values.map((v) => `<option value="${UiUtils.escapeHtml(v)}">${UiUtils.escapeHtml(v)}</option>`).join("");
   }
@@ -67,43 +67,43 @@ const UsersTab = (() => {
   function userRow(u) {
     return `
       <tr data-user-id="${u.userId}" class="user-row" style="cursor:pointer;">
-        <td><b>${UiUtils.escapeHtml(u.username)}</b>${u.isActive ? "" : ` <span class="muted">(disabled)</span>`}</td>
+        <td><b>${UiUtils.escapeHtml(u.username)}</b>${u.isActive ? "" : ` <span class="muted">(đã khóa)</span>`}</td>
         <td>${UiUtils.escapeHtml(u.fullName || "—")}</td>
         <td>${rolePill(u.role)}</td>
-        <td class="muted">${u.lastLoginAt ? UiUtils.formatDateTime(u.lastLoginAt) : "never signed in"}</td>
-        <td>${u.mustChangePassword ? `<span class="muted">must change password</span>` : ""}</td>
+        <td class="muted">${u.lastLoginAt ? UiUtils.formatDateTime(u.lastLoginAt) : "chưa từng đăng nhập"}</td>
+        <td>${u.mustChangePassword ? `<span class="muted">phải đổi mật khẩu</span>` : ""}</td>
       </tr>`;
   }
 
   function detailHtml() {
     if (!selected) {
-      return `<div class="empty-state">Select an account to view and assign.</div>`;
+      return `<div class="empty-state">Chọn tài khoản để xem và phân công.</div>`;
     }
     const u = selected.user;
     const rows = selected.assignments.map((a) => `
       <tr>
-        <td>${a.scopeType === "ROOM" ? "Room" : "Bed"}</td>
+        <td>${a.scopeType === "ROOM" ? "Phòng" : "Giường"}</td>
         <td><b>${UiUtils.escapeHtml(a.scopeValue)}</b></td>
         <td style="text-align:right;">
-          <button class="btn danger" data-remove-assignment="${a.assignmentId}">Remove</button>
+          <button class="btn danger" data-remove-assignment="${a.assignmentId}">Gỡ</button>
         </td>
       </tr>`).join("");
     const dutyAssignmentsHtml = u.role === "NURSE" ? `
-      <div class="section-title">Duty assignments</div>
+      <div class="section-title">Phân công trực</div>
       <div class="toolbar">
         <select class="search-input" id="assignScope" style="max-width:140px;">
-          <option value="ROOM">Room</option>
-          <option value="BED">Bed</option>
+          <option value="ROOM">Phòng</option>
+          <option value="BED">Giường</option>
         </select>
         <select class="search-input" id="assignValue" style="max-width:220px;">
           ${assignValueOptionsHtml("ROOM")}
         </select>
-        <button class="btn primary" id="addAssignBtn">Add assignment</button>
+        <button class="btn primary" id="addAssignBtn">Thêm phân công</button>
       </div>
       ${selected.assignments.length === 0
-        ? `<div class="empty-state">No rooms or beds assigned yet.</div>`
+        ? `<div class="empty-state">Chưa được phân công phòng hoặc giường.</div>`
         : `<table class="data-table">
-             <thead><tr><th>Scope</th><th>Value</th><th></th></tr></thead>
+             <thead><tr><th>Phạm vi</th><th>Giá trị</th><th></th></tr></thead>
              <tbody>${rows}</tbody>
            </table>`}` : "";
 
@@ -113,20 +113,20 @@ const UsersTab = (() => {
           <h3>${UiUtils.escapeHtml(u.fullName || u.username)}</h3>
           ${rolePill(u.role)}
         </div>
-        <div class="kv"><span>Account</span><b>${UiUtils.escapeHtml(u.username)}</b></div>
-        <div class="kv"><span>Status</span><b>${u.isActive ? "Active" : "Disabled"}</b></div>
-        <div class="kv"><span>Created</span><b>${UiUtils.formatDateTime(u.createdAt)}</b></div>
+        <div class="kv"><span>Tài khoản</span><b>${UiUtils.escapeHtml(u.username)}</b></div>
+        <div class="kv"><span>Trạng thái</span><b>${u.isActive ? "Đang hoạt động" : "Đã khóa"}</b></div>
+        <div class="kv"><span>Ngày tạo</span><b>${UiUtils.formatDateTime(u.createdAt)}</b></div>
 
         <div style="display:flex; gap:8px; margin-top:12px; flex-wrap:wrap;">
           <select class="search-input" id="userRoleSelect" style="max-width:180px;">
-            <option value="NURSE"${u.role === "NURSE" ? " selected" : ""}>Nurse</option>
-            <option value="TECHNICIAN"${u.role === "TECHNICIAN" ? " selected" : ""}>Technician</option>
-            <option value="ADMIN"${u.role === "ADMIN" ? " selected" : ""}>Administrator</option>
+            <option value="NURSE"${u.role === "NURSE" ? " selected" : ""}>Điều dưỡng</option>
+            <option value="TECHNICIAN"${u.role === "TECHNICIAN" ? " selected" : ""}>Kỹ thuật viên</option>
+            <option value="ADMIN"${u.role === "ADMIN" ? " selected" : ""}>Quản trị viên</option>
           </select>
-          <button class="btn" id="saveRoleBtn">Save role</button>
-          <button class="btn" id="toggleActiveBtn">${u.isActive ? "Disable account" : "Enable"}</button>
-          <button class="btn" id="resetPwBtn">Reset password</button>
-          <button class="btn danger" id="deleteUserBtn">Delete</button>
+          <button class="btn" id="saveRoleBtn">Lưu vai trò</button>
+          <button class="btn" id="toggleActiveBtn">${u.isActive ? "Khóa tài khoản" : "Kích hoạt"}</button>
+          <button class="btn" id="resetPwBtn">Đặt lại mật khẩu</button>
+          <button class="btn danger" id="deleteUserBtn">Xóa</button>
         </div>
       </div>
 
@@ -138,7 +138,7 @@ const UsersTab = (() => {
     if (!host) return;
 
     if (error) {
-      host.innerHTML = `<div class="empty-state">Could not load users: ${UiUtils.escapeHtml(error)}</div>`;
+      host.innerHTML = `<div class="empty-state">Không thể tải danh sách tài khoản: ${UiUtils.escapeHtml(error)}</div>`;
       return;
     }
 
@@ -146,16 +146,16 @@ const UsersTab = (() => {
 
     host.innerHTML = `
       <div class="toolbar">
-        <input class="search-input" id="userSearch" placeholder="Search account or name..." value="${UiUtils.escapeHtml(searchTerm)}">
-        <span class="muted">Showing ${visible.length} of ${users.length}</span>
-        <button class="btn primary" id="addUserBtn">+ Add account</button>
+        <input class="search-input" id="userSearch" placeholder="Tìm tài khoản hoặc họ tên..." value="${UiUtils.escapeHtml(searchTerm)}">
+        <span class="muted">Hiển thị ${visible.length}/${users.length}</span>
+        <button class="btn primary" id="addUserBtn">+ Thêm tài khoản</button>
       </div>
       <div class="split">
         <div class="main-col">
           <table class="data-table">
-            <thead><tr><th>Account</th><th>Full name</th><th>Role</th><th>Last sign-in</th><th></th></tr></thead>
+            <thead><tr><th>Tài khoản</th><th>Họ và tên</th><th>Vai trò</th><th>Đăng nhập gần nhất</th><th></th></tr></thead>
             <tbody>${visible.length === 0
-              ? `<tr><td colspan="5" class="empty-state">No accounts match the current search.</td></tr>`
+              ? `<tr><td colspan="5" class="empty-state">Không có tài khoản phù hợp.</td></tr>`
               : visible.map(userRow).join("")}</tbody>
           </table>
         </div>
@@ -184,32 +184,32 @@ const UsersTab = (() => {
 
     document.getElementById("saveRoleBtn")?.addEventListener("click", async () => {
       const role = document.getElementById("userRoleSelect").value;
-      await guard(() => Api.updateUser(userId, { role }), "Role updated");
+      await guard(() => Api.updateUser(userId, { role }), "Đã cập nhật vai trò");
     });
 
     document.getElementById("toggleActiveBtn")?.addEventListener("click", async () => {
       await guard(() => Api.updateUser(userId, { isActive: !selected.user.isActive }),
-                  "Account status updated");
+                   "Đã cập nhật trạng thái tài khoản");
     });
 
     document.getElementById("resetPwBtn")?.addEventListener("click", async () => {
       /* The administrator types the new password and passes it on out of band.
        * It is marked "must change", so the owner replaces it at next login and
        * the administrator's copy stops being valid. */
-      const next = await UiUtils.prompt("New password (at least 8 characters):",
-        { title: "Reset password", inputType: "password", placeholder: "New password", confirmLabel: "Reset" });
+      const next = await UiUtils.prompt("Mật khẩu mới (ít nhất 8 ký tự):",
+        { title: "Đặt lại mật khẩu", inputType: "password", placeholder: "Mật khẩu mới", confirmLabel: "Đặt lại" });
       if (!next) return;
       await guard(() => Api.resetUserPassword(userId, next),
-                  "Password reset. The user must change it at next sign-in.");
+                   "Đã đặt lại mật khẩu; người dùng phải đổi mật khẩu khi đăng nhập lần tới.");
     });
 
     document.getElementById("deleteUserBtn")?.addEventListener("click", async () => {
-      if (!(await UiUtils.confirm(`Delete account '${selected.user.username}'? This cannot be undone.`,
-            { title: "Delete account?", confirmLabel: "Delete", danger: true }))) return;
+      if (!(await UiUtils.confirm(`Xóa tài khoản '${selected.user.username}'? Thao tác này không thể hoàn tác.`,
+            { title: "Xóa tài khoản?", confirmLabel: "Xóa", danger: true }))) return;
       await guard(async () => {
         await Api.deleteUser(userId);
         selected = null;
-      }, "Account deleted");
+      }, "Đã xóa tài khoản");
     });
 
     document.getElementById("assignScope")?.addEventListener("change", (e) => {
@@ -220,13 +220,13 @@ const UsersTab = (() => {
       const scope = document.getElementById("assignScope").value;
       const value = document.getElementById("assignValue").value;
       if (!value) return;
-      await guard(() => Api.addAssignment(userId, scope, value), "Assignment added");
+      await guard(() => Api.addAssignment(userId, scope, value), "Đã thêm phân công");
     });
 
     document.querySelectorAll("[data-remove-assignment]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         await guard(() => Api.removeAssignment(btn.getAttribute("data-remove-assignment")),
-                    "Assignment removed");
+                    "Đã xóa phân công");
       });
     });
   }
@@ -250,23 +250,23 @@ const UsersTab = (() => {
     backdrop.className = "modal-backdrop";
     backdrop.innerHTML = `
       <form class="modal-card" id="newUserForm">
-        <h3>Add account</h3>
-        <label for="nuUsername">Username</label>
+        <h3>Thêm tài khoản</h3>
+        <label for="nuUsername">Tên đăng nhập</label>
         <input id="nuUsername" required minlength="3" autocomplete="off">
-        <label for="nuFullName">Full name</label>
+        <label for="nuFullName">Họ và tên</label>
         <input id="nuFullName" autocomplete="off">
-        <label for="nuRole">Role</label>
+        <label for="nuRole">Vai trò</label>
         <select id="nuRole">
-          <option value="NURSE">Nurse</option>
-          <option value="TECHNICIAN">Technician</option>
-          <option value="ADMIN">Administrator</option>
+          <option value="NURSE">Điều dưỡng</option>
+          <option value="TECHNICIAN">Kỹ thuật viên</option>
+          <option value="ADMIN">Quản trị viên</option>
         </select>
-        <label for="nuPassword">Initial password (at least 8 characters)</label>
+        <label for="nuPassword">Mật khẩu ban đầu (ít nhất 8 ký tự)</label>
         <input type="password" id="nuPassword" required minlength="8" autocomplete="new-password">
         <div class="form-error" id="nuError"></div>
         <div class="modal-actions">
-          <button type="button" class="btn" id="nuCancel">Cancel</button>
-          <button type="submit" class="btn primary">Create</button>
+          <button type="button" class="btn" id="nuCancel">Hủy</button>
+          <button type="submit" class="btn primary">Tạo</button>
         </div>
       </form>`;
     document.body.appendChild(backdrop);
@@ -283,7 +283,7 @@ const UsersTab = (() => {
           password: backdrop.querySelector("#nuPassword").value
         });
         backdrop.remove();
-        UiUtils.toast("Account created. The user must change the password at first sign-in.");
+      UiUtils.toast("Đã tạo tài khoản; người dùng phải đổi mật khẩu khi đăng nhập lần đầu.");
         await load();
       } catch (err) {
         errorBox.textContent = err.message;
