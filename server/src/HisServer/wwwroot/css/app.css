@@ -634,6 +634,27 @@ body.no-scroll { overflow: hidden; }
   width: 110px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 12.5px;
 }
 
+/* Ba chế độ kiểm tra sinh hiệu nằm trong cột cài đặt hẹp. Chế độ thật chiếm
+ * toàn hàng; hai mức mô phỏng cân nhau phía dưới để không tràn/cắt mép panel. */
+.vitals-test-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 7px;
+  margin-top: 9px;
+  width: 100%;
+}
+.vitals-test-actions .btn {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 7px 9px;
+  justify-content: center;
+  text-align: center;
+  white-space: normal;
+  line-height: 1.25;
+}
+.vitals-test-actions .btn:first-child { grid-column: 1 / -1; }
+
 .status-line { font-size: 12px; padding: 6px 0; }
 .status-line-active { color: var(--warning); font-weight: 600; }
 .status-line-done { color: var(--stable); }

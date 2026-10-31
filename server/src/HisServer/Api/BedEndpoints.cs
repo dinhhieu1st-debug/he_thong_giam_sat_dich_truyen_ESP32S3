@@ -443,14 +443,11 @@ public static class BedEndpoints
                 connectionRegistry, new { bedId, action = "recalibrate_hr_baseline" });
         }).RequireAuthorization(Capabilities.ControlBed);
 
-        /* Vitals test mode: feed the AI branch a fabricated heart rate and SpO2
-         * so the alarm path can be exercised without an unwell patient.
-         *
-         * The fabricated values go ONLY into the AI branch. The real sensor
-         * readings keep flowing and keep being reported separately, which is
-         * why the console can show "Real" and "AI test" side by side - and why
-         * switching back to real data does not cost the device its learned
-         * history.
+        /* Vitals test mode: make the device present a fabricated heart rate and
+         * SpO2 consistently to the AI branch, OLED and telemetry stream so the
+         * complete alarm path and charts can be demonstrated without an unwell
+         * patient. The device keeps the raw sensor values internally and resumes
+         * presenting them immediately when mode 0 is selected.
          *
          * That pairing is also the only honest confirmation that a command
          * crossed the whole chain. A toast means the SERVER accepted the

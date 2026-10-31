@@ -1,5 +1,6 @@
 using HisServer.Domain;
 using HisServer.Ingestion;
+using HisServer.Models;
 using Xunit;
 
 namespace HisServer.Tests;
@@ -116,4 +117,88 @@ public sealed class TelemetrySafetyTests
     {
         Assert.Throws<InvalidOperationException>(() => BedDataParser.Parse("[]"));
     }
+
+    [Fact]
+    public void OneFrameWarningIsNotExposed()
+    {
+        var stabilizer = new BedStatusStabilizer();
+        var started = DateTime.UtcNow;
+
+        Assert.Equal(BedStatus.Stable, stabilizer.Confirm(
+            "TEST-01", BedStatus.Stable, BedStatus.Warning, ReadingAt(started)));
+        Assert.Equal(BedStatus.Stable, stabilizer.Confirm(
+            "TEST-01", BedStatus.Stable, BedStatus.Stable, ReadingAt(started.AddMilliseconds(250))));
+    }
+
+    [Fact]
+    public void SustainedWarningIsConfirmedAfterHalfASecond()
+    {
+        var stabilizer = new BedStatusStabilizer();
+        var started = DateTime.UtcNow;
+
+        Assert.Equal(BedStatus.Stable, stabilizer.Confirm(
+            "TEST-01", BedStatus.Stable, BedStatus.Warning, ReadingAt(started)));
+        Assert.Equal(BedStatus.Warning, stabilizer.Confirm(
+            "TEST-01", BedStatus.Stable, BedStatus.Warning, ReadingAt(started.AddMilliseconds(500))));
+    }
+
+    [Fact]
+    public void ValidHardVitalsLimitUsesFastConfirmation()
+    {
+        var stabilizer = new BedStatusStabilizer();
+        var started = DateTime.UtcNow;
+        var first = ReadingAt(started) with { Spo2 = 83 };
+        Assert.Equal(BedStatus.Critical, stabilizer.Confirm(
+            "TEST-01", BedStatus.Stable, BedStatus.Critical, first));
+    }
+
+    [Fact]
+    public void RecoveryMustRemainStableForThreeSeconds()
+    {
+        var stabilizer = new BedStatusStabilizer();
+        var started = DateTime.UtcNow;
+        var offsets = new[] { 0, 1, 2 };
+
+        foreach (var seconds in offsets)
+        {
+            Assert.Equal(BedStatus.Critical, stabilizer.Confirm(
+                "TEST-01", BedStatus.Critical, BedStatus.Stable,
+                ReadingAt(started.AddSeconds(seconds))));
+        }
+
+        Assert.Equal(BedStatus.Stable, stabilizer.Confirm(
+            "TEST-01", BedStatus.Critical, BedStatus.Stable,
+            ReadingAt(started.AddSeconds(3))));
+    }
+
+    [Fact]
+    public void TelemetryGapRestartsConfirmation()
+    {
+        var stabilizer = new BedStatusStabilizer();
+        var started = DateTime.UtcNow;
+
+        Assert.Equal(BedStatus.Stable, stabilizer.Confirm(
+            "TEST-01", BedStatus.Stable, BedStatus.Warning, ReadingAt(started)));
+        Assert.Equal(BedStatus.Stable, stabilizer.Confirm(
+            "TEST-01", BedStatus.Stable, BedStatus.Warning, ReadingAt(started.AddSeconds(6))));
+        Assert.Equal(BedStatus.Stable, stabilizer.Confirm(
+            "TEST-01", BedStatus.Stable, BedStatus.Warning, ReadingAt(started.AddMilliseconds(6250))));
+        Assert.Equal(BedStatus.Warning, stabilizer.Confirm(
+            "TEST-01", BedStatus.Stable, BedStatus.Warning, ReadingAt(started.AddMilliseconds(6500))));
+    }
+
+    [Fact]
+    public void StoppingMonitoringClearsStatusImmediately()
+    {
+        var stabilizer = new BedStatusStabilizer();
+        var reading = ReadingAt(DateTime.UtcNow) with { Monitoring = false };
+
+        Assert.Equal(BedStatus.Stable, stabilizer.Confirm(
+            "TEST-01", BedStatus.Critical, BedStatus.Stable, reading));
+    }
+
+    private static BedReading ReadingAt(DateTime timestamp) => new(
+        "TEST-01", "Phòng thử nghiệm", 98, 78, 60, timestamp,
+        HeartRateSignal: true, Spo2Signal: true, FlowSignal: true,
+        DripRateSignal: true, Monitoring: true, AlertsArmed: true);
 }

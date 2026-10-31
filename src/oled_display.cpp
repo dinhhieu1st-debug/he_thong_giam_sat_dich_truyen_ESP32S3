@@ -76,9 +76,10 @@ void OledDisplay::update() {
 
   // Three-panel monitor layout and state rules for the ESP32-S3 system.
   smallText(1,0,"NT"); smallText(66,0,"O2");
-  largeValue(18,0,state.heartSignal?String(state.heartRate):String("--"));
-  largeValue(84,0,state.spo2Signal?String(state.spo2):String("--"));
-  if(state.spo2Signal)smallText(120,8,"%");
+  const bool showVitals=state.vitalsTestActive()||(state.heartSignal&&state.spo2Signal);
+  largeValue(18,0,showVitals?String(state.displayedHeartRate()):String("--"));
+  largeValue(84,0,showVitals?String(state.displayedSpo2()):String("--"));
+  if(showVitals)smallText(120,8,"%");
 
   smallText(1,16,"G/P"); smallText(66,16,"TG");
   largeValue(18,16,state.dropsPerMinute>0?String(state.dropsPerMinute,0):String("--"));

@@ -21,6 +21,17 @@ struct SystemState {
   uint8_t dropTrainingSamples = 0, vitalsTrainingSamples = 0;
   uint8_t vitalsLevel = 1, physicalDripLevel = 1, aiDripLevel = 1, serverDripLevel = 1, finalLevel = 1;
   uint8_t vitalsTestMode = 0, tareEventCount = 0, baselineEventCount = 0;
+
+  // Mot cap gia tri duy nhat duoc dung cho AI, OLED va du lieu gui len web
+  // trong che do kiem tra. Gia tri cam bien that van nam trong heartRate/spo2
+  // va duoc dung lai ngay khi vitalsTestMode tro ve 0.
+  bool vitalsTestActive() const { return vitalsTestMode == 2 || vitalsTestMode == 3; }
+  int16_t displayedHeartRate() const {
+    return vitalsTestMode == 2 ? 45 : (vitalsTestMode == 3 ? 35 : heartRate);
+  }
+  int16_t displayedSpo2() const {
+    return vitalsTestMode == 2 ? 93 : (vitalsTestMode == 3 ? 82 : spo2);
+  }
   bool heartSignal = false, spo2Signal = false, loadCellSignal = false, dropSignal = false;
   bool vitalsSensorConnected = false, dropSensorReady = false;
   bool bagEmpty = false, scaleFault = false, dropSensorFault = false;

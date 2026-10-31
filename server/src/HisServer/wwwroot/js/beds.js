@@ -219,15 +219,22 @@ const BedsTab = (() => {
       ? `<div class="status-line status-line-active">Nguyên nhân:
            <b>${UiUtils.escapeHtml(causes.join(" · "))}</b></div>`
       : "";
+    const confirmedStatus = UiUtils.statusLabel(bed.status || "Offline");
 
     return `
       <div class="line-status">
         <h4>Cơ sở đánh giá</h4>
         <div class="status-line">Sinh hiệu: ${cell(bed.vitalsLevel)}</div>
         <div class="status-line">Đường truyền: ${cell(bed.serverDropLevel)}</div>
-        <div class="status-line">Mức tổng hợp: ${cell(bed.finalAlertLevel)}</div>
+        <div class="status-line">Mức thiết bị tổng hợp: ${cell(bed.finalAlertLevel)}</div>
+        <div class="status-line">Trạng thái máy chủ đã xác nhận:
+          <b>${UiUtils.escapeHtml(confirmedStatus)}</b>
+        </div>
         ${gap}
         ${causeLine}
+        <div class="status-line status-line-muted">
+          Mô hình cây quyết định hỗ trợ phát hiện nguy cơ; kết quả không thay thế đánh giá của nhân viên y tế.
+        </div>
       </div>`;
   }
 
@@ -344,9 +351,9 @@ const BedsTab = (() => {
     // colour. For the drop rate it is the opposite: drops slowing down is the
     // early sign of an occlusion forming, so FALLING is what gets highlighted.
     const trendOf = (code, worryOn) => {
-      const spec = code === 1 ? { arrow: "▲", word: "rising" }
-                 : code === 2 ? { arrow: "▼", word: "falling" }
-                 : { arrow: "▬", word: "steady" };
+      const spec = code === 1 ? { arrow: "▲", word: "tăng" }
+                 : code === 2 ? { arrow: "▼", word: "giảm" }
+                 : { arrow: "▬", word: "ổn định" };
       spec.cls = code === 0 ? "trend-steady"
                : (code === worryOn ? "trend-worry" : "trend-ok");
       return spec;
@@ -497,8 +504,17 @@ const BedsTab = (() => {
       </div>`;
   }
 
+  // Một nguồn tiến độ duy nhất cho mọi khu vực. Chỉ dùng bộ đếm hiệu chuẩn
+  // riêng khi thiết bị thực sự báo còn mẫu; còn lại dùng cửa sổ sinh hiệu.
+  function vitalsLearningSamples(bed) {
+    const remaining = Number(bed.hrBaselineSecondsRemaining);
+    return Number.isFinite(remaining) && remaining > 0
+      ? Math.max(0, Math.min(20, 20 - remaining))
+      : Math.max(0, Math.min(20, Number(bed.vitalsTrainingSamples) || 0));
+  }
+
   function aiBaselineCardHtml(bed) {
-    const samples = Math.max(0, Math.min(20, Number(bed.vitalsTrainingSamples) || 0));
+    const samples = vitalsLearningSamples(bed);
     const ready = samples >= 20;
     const aiSpo2 = bed.aiInputSpo2 != null
       ? Number(bed.aiInputSpo2)
@@ -731,13 +747,11 @@ const BedsTab = (() => {
     const hrRecalibrating = Number(bed.hrBaselineSecondsRemaining) > 0;
     const collecting = calibrating || hrRecalibrating;
     const drops = Math.max(0, Math.min(20, Number(bed.dropTrainingSamples) || 0));
-    const vitals = hrRecalibrating
-      ? Math.max(0, Math.min(20, 20 - Number(bed.hrBaselineSecondsRemaining)))
-      : Math.max(0, Math.min(20, Number(bed.vitalsTrainingSamples) || 0));
-    const vitalsRemainingSeconds = Math.max(0, (20 - vitals) * 2);
+    const vitals = vitalsLearningSamples(bed);
+    const vitalsRemainingSeconds = Math.max(0, 20 - vitals);
     const vitalsEstimateText = bed.heartRateSignal === false || bed.spo2Signal === false
       ? "Đang chờ tín hiệu nhịp tim/SpO₂ hợp lệ"
-      : `Khoảng 2 giây/mẫu · còn khoảng ${vitalsRemainingSeconds} giây`;
+      : `1 giây/mẫu · còn khoảng ${vitalsRemainingSeconds} giây`;
     const color = collecting ? "#e68a00" : (on ? "#1ea050" : "#8a97a8");
     return `
       <div class="settings-block monitoring-block ${collecting ? "is-calibrating" : (on ? "is-on" : "is-standby")}">
@@ -760,7 +774,7 @@ const BedsTab = (() => {
           <div style="display:flex;justify-content:space-between;font-size:12px;margin-top:5px;"><span>Mẫu sinh hiệu hợp lệ</span><b id="vitalsTrainingText">${vitals}/20</b></div>
           <progress id="vitalsTrainingProgress" max="20" value="${vitals}" style="width:100%;"></progress>
           <div class="muted" id="vitalsTrainingEstimate" style="font-size:11px;">${vitalsEstimateText}</div>
-          <div class="muted" style="font-size:12px;margin-top:4px;">Chỉ mẫu nhịp tim/SpO₂ ổn định mới được tính. Cảnh báo tự kích hoạt khi cả hai bộ đếm đạt 20/20.</div>
+          <div class="muted" style="font-size:12px;margin-top:4px;">Chỉ lấy giá trị sinh hiệu đã lọc và còn tín hiệu. Hệ thống chỉ bắt đầu giám sát khi cả hai bộ đếm cùng đạt 20/20.</div>
         </div>
         <div class="inline-form" style="margin-top:8px;">
           <button type="button" id="monitoringBtn" class="btn ${on ? "" : "primary"}">
@@ -796,8 +810,8 @@ const BedsTab = (() => {
                 : "Chưa xác định";
     const active = mode === 2 || mode === 3;
 
-    const real = `${UiUtils.formatMetric(bed.heartRateSignal ? bed.heartRate : null, " nhịp/phút")}`
-               + ` / ${UiUtils.formatMetric(bed.spo2Signal ? bed.spo2 : null, "%")}`;
+    const displayed = `${UiUtils.formatMetric(bed.heartRateSignal ? bed.heartRate : null, " nhịp/phút")}`
+                    + ` / ${UiUtils.formatMetric(bed.spo2Signal ? bed.spo2 : null, "%")}`;
     const aiInput = `${UiUtils.formatMetric(bed.aiInputHeartRate, " nhịp/phút")}`
                   + ` / ${UiUtils.formatMetric(bed.aiInputSpo2, "%")}`;
 
@@ -805,8 +819,9 @@ const BedsTab = (() => {
       <div class="status-line ${active ? "status-line-active" : "status-line-done"}">
         Chế độ: <b>${UiUtils.escapeHtml(label)}</b>
       </div>
-      <div class="status-line status-line-muted">Nhịp tim / SpO₂ thực: <b>${real}</b></div>
-      <div class="status-line status-line-muted">Dữ liệu mô hình đang dùng: <b>${aiInput}</b></div>`;
+      <div class="status-line status-line-muted">Dữ liệu đang hiển thị: <b>${displayed}</b></div>
+      <div class="status-line status-line-muted">Dữ liệu AI đang dùng: <b>${aiInput}</b></div>
+      ${active ? '<div class="status-line status-line-muted">Dữ liệu kiểm tra đang được đồng bộ lên OLED, biểu đồ và cảnh báo.</div>' : ''}`;
   }
 
   function vitalsTestButtonClass(buttonMode, currentMode) {
@@ -847,10 +862,10 @@ const BedsTab = (() => {
         <div class="settings-block">
           <label>Chế độ kiểm tra sinh hiệu</label>
           <div id="vitalsTestState">${vitalsTestHtml(bed)}</div>
-          <div class="inline-form" style="margin-top:8px;">
+          <div class="vitals-test-actions">
             <button type="button" class="${vitalsTestButtonClass(0, bed.vitalsTestMode)}" data-test-mode="0">Dữ liệu thật</button>
-            <button type="button" class="${vitalsTestButtonClass(2, bed.vitalsTestMode)}" data-test-mode="2">Kiểm tra nhịp tim mức 2</button>
-            <button type="button" class="${vitalsTestButtonClass(3, bed.vitalsTestMode)}" data-test-mode="3">Kiểm tra sinh hiệu mức 3</button>
+            <button type="button" class="${vitalsTestButtonClass(2, bed.vitalsTestMode)}" data-test-mode="2">Nhịp tim · Mức 2</button>
+            <button type="button" class="${vitalsTestButtonClass(3, bed.vitalsTestMode)}" data-test-mode="3">Sinh hiệu · Mức 3</button>
           </div>
         </div>
 
@@ -1562,10 +1577,8 @@ const BedsTab = (() => {
         : "Dữ liệu cảm biến vẫn hiển thị nhưng mô hình và cảnh báo chưa hoạt động.";
     }
     const dropSamples = Math.max(0, Math.min(20, Number(bed.dropTrainingSamples) || 0));
-    const vitalsSamples = hrRecalibrating
-      ? Math.max(0, Math.min(20, 20 - Number(bed.hrBaselineSecondsRemaining)))
-      : Math.max(0, Math.min(20, Number(bed.vitalsTrainingSamples) || 0));
-    const vitalsRemainingSeconds = Math.max(0, (20 - vitalsSamples) * 2);
+    const vitalsSamples = vitalsLearningSamples(bed);
+    const vitalsRemainingSeconds = Math.max(0, 20 - vitalsSamples);
     const progress = document.getElementById("monitoringProgress");
     if (progress) progress.style.display = collecting ? "" : "none";
     const dropProgress = document.getElementById("dropTrainingProgress");
@@ -1580,7 +1593,7 @@ const BedsTab = (() => {
     if (vitalsEstimate) {
       vitalsEstimate.textContent = bed.heartRateSignal === false || bed.spo2Signal === false
         ? "Đang chờ tín hiệu nhịp tim/SpO₂ hợp lệ"
-        : `Khoảng 2 giây/mẫu · còn khoảng ${vitalsRemainingSeconds} giây`;
+        : `1 giây/mẫu · còn khoảng ${vitalsRemainingSeconds} giây`;
     }
     const monitoringBtn = document.getElementById("monitoringBtn");
     if (monitoringBtn) {

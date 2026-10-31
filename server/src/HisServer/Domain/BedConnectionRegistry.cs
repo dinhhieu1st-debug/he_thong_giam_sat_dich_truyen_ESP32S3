@@ -21,7 +21,7 @@ namespace HisServer.Domain;
 /// </summary>
 public sealed class BedConnectionRegistry
 {
-    private sealed record Connection(NetworkStream Stream, SemaphoreSlim WriteLock);
+    private sealed record Connection(NetworkStream Stream, SemaphoreSlim WriteLock, Guid SessionId);
     private sealed class HttpGateway
     {
         public ConcurrentQueue<string> Commands { get; } = new();
@@ -33,9 +33,26 @@ public sealed class BedConnectionRegistry
     private readonly ConcurrentDictionary<string, string> httpBedGateways = new(StringComparer.OrdinalIgnoreCase);
     private static readonly TimeSpan HttpGatewayOnlineWindow = TimeSpan.FromSeconds(30);
 
-    public void Register(string bedId, NetworkStream stream)
+    public Guid Register(string bedId, NetworkStream stream)
     {
-        connections[bedId] = new Connection(stream, new SemaphoreSlim(1, 1));
+        while (true)
+        {
+            if (connections.TryGetValue(bedId, out var current))
+            {
+                if (ReferenceEquals(current.Stream, stream)) return current.SessionId;
+
+                var replacement = new Connection(stream, new SemaphoreSlim(1, 1), Guid.NewGuid());
+                if (!connections.TryUpdate(bedId, replacement, current)) continue;
+
+                // Một thiết bị chỉ có một phiên TCP hợp lệ. Đóng phiên cũ để
+                // không nhận hai luồng telemetry cùng lúc sau khi Wi-Fi nối lại.
+                try { current.Stream.Dispose(); } catch (ObjectDisposedException) { }
+                return replacement.SessionId;
+            }
+
+            var added = new Connection(stream, new SemaphoreSlim(1, 1), Guid.NewGuid());
+            if (connections.TryAdd(bedId, added)) return added.SessionId;
+        }
     }
 
     public void RegisterHttp(string bedId, string gatewayId)
@@ -110,9 +127,15 @@ public sealed class BedConnectionRegistry
         return delivered;
     }
 
-    public void Unregister(string bedId)
+    public void Unregister(string bedId, Guid sessionId)
     {
-        connections.TryRemove(bedId, out _);
+        if (connections.TryGetValue(bedId, out var current)
+            && current.SessionId == sessionId
+            && connections.TryRemove(new KeyValuePair<string, Connection>(bedId, current)))
+        {
+            // Removed only when this is still the active session. Cleanup from
+            // an older socket can never unregister its replacement.
+        }
     }
 
     /// <summary>

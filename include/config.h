@@ -40,22 +40,22 @@ constexpr uint8_t FILTER_SAMPLES = 4;
 constexpr uint8_t TRAINING_SAMPLES = 20;
 // The DFRobot module can skip several result frames while a finger is still
 // present. Keep the last validated, filtered value through a short dropout.
-constexpr uint32_t VITALS_HOLD_MS = 4500;
-constexpr uint32_t DROP_FLOW_TIMEOUT_MIN_MS = 5000;
+// SEN0344 publishes one processed result about every 4 s. Keep one missed
+// update from becoming a false disconnect, but do not hold stale values long
+// enough to hide a genuinely removed finger.
+constexpr uint32_t VITALS_HOLD_MS = 9500;
+constexpr uint32_t DROP_FLOW_TIMEOUT_CYCLES = 2;
+constexpr uint32_t DROP_FLOW_TIMEOUT_MARGIN_MS = 200;
 constexpr uint32_t SELF_TEST_MS = 3000;
 constexpr uint32_t TRAINING_TIMEOUT_MS = 30000;
-constexpr uint32_t VITALS_MISSING_ALARM_MS = 5000;
+constexpr uint32_t VITALS_MISSING_ALARM_MS = 12000;
 constexpr float BAG_EMPTY_GRAMS = 50.0f;
-constexpr float DROP_WARNING_RATIO = 0.15f;
-constexpr float DROP_CRITICAL_RATIO = 0.30f;
-// Measured on the installed chamber: real drops block the beam for about
-// 70..130 ms. Conducted/RF glitches are normally below 15 ms. The 20 ms
-// boundary leaves a clear safety gap between both populations.
-constexpr uint32_t DROP_MIN_PULSE_US = 20000;
-// Real chamber samples span roughly 18..170 ms depending on alignment and
-// liquid lensing. Electrical glitches remain below 15 ms; reject only pulses
-// longer than 200 ms as obstruction/hand movement rather than a falling drop.
-constexpr uint32_t DROP_MAX_PULSE_US = 200000;
+constexpr uint32_t DROP_WARNING_DEVIATION_MS = 200;
+constexpr uint32_t DROP_CRITICAL_DEVIATION_MS = 800;
+// Imported from the approved G26 drop-reader reference. Shorter edges are
+// electrical chatter; a beam obstruction beyond 100 ms is not one falling drop.
+constexpr uint32_t DROP_MIN_PULSE_US = 300;
+constexpr uint32_t DROP_MAX_PULSE_US = 100000;
 constexpr uint32_t TELEMETRY_MS = 500;
 constexpr uint32_t WIFI_RETRY_MS = 10000;
 constexpr uint32_t SERVER_RETRY_MS = 5000;

@@ -21,7 +21,11 @@ uint8_t heartCount, oxygenCount, weightCount;
 // already-calculated frames. The optical/FIFO algorithm itself is deliberately
 // not copied because this module exposes results rather than raw RED/IR FIFO.
 constexpr uint8_t VITALS_SMOOTH_SAMPLES=5;
-constexpr uint32_t VITALS_FRAME_MS=2000;
+// SEN0344 V2.0 has its own algorithm MCU and only publishes a new computed
+// HR/SpO2 result every four seconds. Polling twice inside that period feeds a
+// duplicate result into our filter and makes a single artefact look like two
+// independent measurements. A small margin avoids reading on the update edge.
+constexpr uint32_t VITALS_FRAME_MS=4100;
 int16_t stableHeart[VITALS_SMOOTH_SAMPLES],stableOxygen[VITALS_SMOOTH_SAMPLES];
 uint8_t stableVitalsCount,stableVitalsHead;
 uint8_t invalidVitalsFrames;
@@ -62,31 +66,75 @@ template<size_t N> int16_t median(const int16_t (&v)[N],uint8_t n){
 
 void processVitalsFrame(int h,int o,uint32_t now){
   lastRawHeart=h;lastRawSpo2=o;
-  if(h>=45&&h<=180&&o>=80&&o<=100){
+  // Do not reject a physiologically dangerous value merely because it is
+  // outside the normal band. Two mutually consistent extreme frames are a
+  // fast-path alarm; an isolated extreme frame is still rejected as noise.
+  if(h>=30&&h<=220&&o>=70&&o<=100){
     invalidVitalsFrames=0;
     stableHeart[stableVitalsHead]=h;stableOxygen[stableVitalsHead]=o;
     stableVitalsHead=(stableVitalsHead+1)%VITALS_SMOOTH_SAMPLES;
     if(stableVitalsCount<VITALS_SMOOTH_SAMPLES)stableVitalsCount++;
-    int16_t middle=median(stableHeart,stableVitalsCount);
-    int32_t sum=0;int16_t low=32767,high=0;uint8_t inliers=0;
-    for(uint8_t i=0;i<stableVitalsCount;i++)if(abs(stableHeart[i]-middle)<=18){sum+=stableHeart[i];low=min(low,stableHeart[i]);high=max(high,stableHeart[i]);inliers++;}
-    bool preliminary=stableVitalsCount>=2&&inliers>=2&&(high-low)<=22;
-    bool stable=stableVitalsCount>=4&&inliers>=3&&(high-low)<=25;
+    const int16_t middleHeart=median(stableHeart,stableVitalsCount);
+    const int16_t middleOxygen=median(stableOxygen,stableVitalsCount);
+    int16_t deviations[VITALS_SMOOTH_SAMPLES];
+    for(uint8_t i=0;i<stableVitalsCount;i++)deviations[i]=abs(stableHeart[i]-middleHeart);
+    const int16_t mad=median(deviations,stableVitalsCount);
+    const int16_t heartTolerance=min<int16_t>(20,max<int16_t>(8,3*mad));
+    int32_t heartSum=0;int16_t oxygenInliers[VITALS_SMOOTH_SAMPLES];uint8_t inliers=0;
+    for(uint8_t i=0;i<stableVitalsCount;i++){
+      // HR and SpO2 belong to the same PPG solution. Accept them as a pair so
+      // a plausible HR cannot validate a motion-corrupted oxygen value (or
+      // vice versa). Median/MAD resists one isolated contact artefact.
+      if(abs(stableHeart[i]-middleHeart)<=heartTolerance
+          &&abs(stableOxygen[i]-middleOxygen)<=2){
+        heartSum+=stableHeart[i];oxygenInliers[inliers++]=stableOxygen[i];
+      }
+    }
+    const uint8_t newest=(stableVitalsHead+VITALS_SMOOTH_SAMPLES-1)%VITALS_SMOOTH_SAMPLES;
+    const uint8_t previous=(stableVitalsHead+VITALS_SMOOTH_SAMPLES-2)%VITALS_SMOOTH_SAMPLES;
+    const bool criticalOxygenPair=stableVitalsCount>=2
+      &&stableOxygen[newest]<85&&stableOxygen[previous]<85
+      &&abs(stableOxygen[newest]-stableOxygen[previous])<=2;
+    const bool criticalLowHeartPair=stableVitalsCount>=2
+      &&stableHeart[newest]<40&&stableHeart[previous]<40
+      &&abs(stableHeart[newest]-stableHeart[previous])<=12;
+    const bool criticalHighHeartPair=stableVitalsCount>=2
+      &&stableHeart[newest]>160&&stableHeart[previous]>160
+      &&abs(stableHeart[newest]-stableHeart[previous])<=12;
+    const bool criticalHeartPair=criticalLowHeartPair||criticalHighHeartPair;
+    const bool criticalPair=criticalOxygenPair||criticalHeartPair;
+    const bool criticalCandidate=criticalPair||middleHeart<40||middleHeart>160||middleOxygen<85;
+    // Hai kết quả độc lập, nhất quán đã đủ để bắt đầu. SEN0344 tự xử lý PPG
+    // bên trong nên chờ ba kết quả chỉ tăng thêm khoảng 4 giây mà không cải
+    // thiện đáng kể khả năng loại một nhiễu đơn (nhiễu đơn vẫn không đủ cặp).
+    bool preliminary=criticalPair||(stableVitalsCount>=2&&inliers>=2);
+    bool stable=stableVitalsCount>=4&&inliers>=4;
     if(preliminary){
-      int16_t frameHeart=(int16_t)((sum+inliers/2)/inliers);
-      if(state.heartRate<=0)state.heartRate=frameHeart;
+      const int16_t robustHeart=inliers
+        ?(int16_t)((heartSum+inliers/2)/inliers):middleHeart;
+      const int16_t robustOxygen=inliers
+        ?median(oxygenInliers,inliers):middleOxygen;
+      int16_t frameHeart=criticalHeartPair
+        ?(stableHeart[newest]+stableHeart[previous])/2
+        :robustHeart;
+      int16_t frameOxygen=criticalOxygenPair
+        ?(stableOxygen[newest]+stableOxygen[previous])/2
+        :robustOxygen;
+      if(state.heartRate<=0||criticalCandidate)state.heartRate=frameHeart;
       else {
         // MAX30102 occasionally emits a single motion/contact artefact tens of
         // bpm away from the preceding value. Never copy that jump directly to
         // telemetry. The five-frame robust mean above supplies the direction;
         // this physiological slew limit prevents one bad frame becoming a
         // false chart spike while still following a sustained real change.
-        int16_t step=(int16_t)lroundf(.30f*(frameHeart-state.heartRate));
-        step=constrain(step,-3,3);
+        int16_t step=(int16_t)lroundf(.45f*(frameHeart-state.heartRate));
+        step=constrain(step,-5,5);
         state.heartRate+=step;
       }
-      state.spo2=o;state.lastVitalsGoodMs=now;
-      Serial.printf("[HR] frame hr=%d spo2=%d median5=%d inliers=%u spread=%d state=%s -> hr=%d spo2=%d\n",h,o,middle,inliers,high-low,stable?"TRACKING":"PRELIM",state.heartRate,state.spo2);
+      // SpO2 changes slowly in physiology but isolated optical artefacts can
+      // jump abruptly. Use the paired-window median, not the newest raw frame.
+      state.spo2=frameOxygen;state.lastVitalsGoodMs=now;
+      Serial.printf("[HR] raw_hr=%d raw_spo2=%d median_hr=%d median_spo2=%d mad=%d inliers=%u state=%s -> hr=%d spo2=%d\n",h,o,middleHeart,middleOxygen,mad,inliers,stable?"TRACKING":"PRELIM",state.heartRate,state.spo2);
     }
   }else{
     if(invalidVitalsFrames<255)invalidVitalsFrames++;
@@ -151,10 +199,8 @@ void SensorManager::update() {
   if(dpm&&(!simNextDropMs||(int32_t)(now-simNextDropMs)>=0)){
     int32_t jitter=(int32_t)(esp_random()%121)-60;
     uint32_t interval=max<int32_t>(220,60000/(int32_t)dpm+jitter);
-    // Match the real optical chamber captured on this installation: a drop
-    // blocks the beam for about 70..130 ms, while electrical glitches are
-    // only a few microseconds to a couple of milliseconds.
-    uint32_t width=70000+(esp_random()%60000);
+    // Match the imported G26 reader's accepted 0.3..100 ms pulse window.
+    uint32_t width=40000+(esp_random()%50000);
     dropSensor.injectPulse(width,now);
     simNextDropMs=now+interval;
   }
@@ -174,8 +220,7 @@ void SensorManager::update() {
   state.dropCount=dropSensor.count();state.dropIntervalMs=dropSensor.lastIntervalMs();state.lastDropMs=dropSensor.lastDropMs();
   if(state.dropCount!=lastLoggedDrop){lastLoggedDrop=state.dropCount;Serial.printf("[DROP] n=%lu interval_ms=%lu pulse_us=%lu\n",(unsigned long)state.dropCount,(unsigned long)state.dropIntervalMs,(unsigned long)dropSensor.lastPulseWidthUs());}
   float stable=dropSensor.medianIntervalMs();state.dropRateIntervalMs=stable>0?(uint32_t)lroundf(stable):0;uint32_t targetMs=state.targetDropsPerMinute?60000UL/state.targetDropsPerMinute:0;
-  uint32_t baseMs=state.dropRateIntervalMs?state.dropRateIntervalMs:targetMs;
-  uint32_t flowTimeout=max<uint32_t>(Config::DROP_FLOW_TIMEOUT_MIN_MS,baseMs*4+500);
+  uint32_t flowTimeout=Config::DROP_FLOW_TIMEOUT_CYCLES*targetMs+Config::DROP_FLOW_TIMEOUT_MARGIN_MS;
   bool flowCurrent=state.lastDropMs&&(int32_t)(millis()-state.lastDropMs)>=0&&millis()-state.lastDropMs<flowTimeout;
   state.dropSignal=state.dropSensorReady&&flowCurrent;
   state.dropsPerMinute=flowCurrent&&stable>0?60000.0f/stable:0;

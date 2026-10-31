@@ -32,6 +32,7 @@ public sealed class BedTcpIngestionService : BackgroundService
     private readonly VitalsPersistenceCoordinator persistenceCoordinator;
     private readonly FcmPushService fcmPushService;
     private readonly BedConnectionRegistry connectionRegistry;
+    private readonly BedStatusStabilizer statusStabilizer;
     private readonly DeviceRepository deviceRepository;
     private readonly OtaStatusRegistry otaRegistry;
     private readonly IHubContext<MonitoringHub, IMonitoringClient> hub;
@@ -48,6 +49,7 @@ public sealed class BedTcpIngestionService : BackgroundService
         VitalsPersistenceCoordinator persistenceCoordinator,
         FcmPushService fcmPushService,
         BedConnectionRegistry connectionRegistry,
+        BedStatusStabilizer statusStabilizer,
         DeviceRepository deviceRepository,
         OtaStatusRegistry otaRegistry,
         IHubContext<MonitoringHub, IMonitoringClient> hub,
@@ -63,6 +65,7 @@ public sealed class BedTcpIngestionService : BackgroundService
         this.persistenceCoordinator = persistenceCoordinator;
         this.fcmPushService = fcmPushService;
         this.connectionRegistry = connectionRegistry;
+        this.statusStabilizer = statusStabilizer;
         this.deviceRepository = deviceRepository;
         this.otaRegistry = otaRegistry;
         this.hub = hub;
@@ -141,7 +144,7 @@ public sealed class BedTcpIngestionService : BackgroundService
          * addressable: every other bed's command failed with "no live gateway
          * connection" while that gateway was connected the whole time, and
          * which bed worked changed from second to second. */
-        var registeredBedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var registeredBeds = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
 
         try
         {
@@ -187,9 +190,9 @@ public sealed class BedTcpIngestionService : BackgroundService
                         await EnsureEsp32S3DeviceAsync(reading, cancellationToken);
                         reading = await RouteToAssignedBedAsync(reading, cancellationToken);
 
-                        if (registeredBedIds.Add(reading.BedId))
+                        if (!registeredBeds.ContainsKey(reading.BedId))
                         {
-                            connectionRegistry.Register(reading.BedId, stream);
+                            registeredBeds[reading.BedId] = connectionRegistry.Register(reading.BedId, stream);
                         }
 
                         await ProcessReadingAsync(reading, cancellationToken);
@@ -204,9 +207,9 @@ public sealed class BedTcpIngestionService : BackgroundService
         }
         finally
         {
-            foreach (var bedId in registeredBedIds)
+            foreach (var (bedId, sessionId) in registeredBeds)
             {
-                connectionRegistry.Unregister(bedId);
+                connectionRegistry.Unregister(bedId, sessionId);
             }
         }
     }
@@ -679,14 +682,26 @@ public sealed class BedTcpIngestionService : BackgroundService
         }
         var previousStatus = previousBed?.Status ?? BedStatus.Offline;
         var previousHysteresis = previousBed?.Hysteresis ?? VitalsStatusEvaluator.MetricHysteresis.None;
-        var status = VitalsStatusEvaluator.Evaluate(reading, previousHysteresis);
+        var observedStatus = VitalsStatusEvaluator.Evaluate(reading, previousHysteresis);
+        var status = statusStabilizer.Confirm(
+            reading.BedId, previousStatus, observedStatus, reading);
         var nextHysteresis = VitalsStatusEvaluator.ComputeNextHysteresis(reading, previousHysteresis);
 
         string? alertMessage = null;
         string alertType = string.Empty;
         if (status is BedStatus.Warning or BedStatus.Critical)
         {
-            (alertType, alertMessage) = VitalsStatusEvaluator.DescribeAlert(reading, previousHysteresis);
+            if (status == observedStatus)
+            {
+                (alertType, alertMessage) = VitalsStatusEvaluator.DescribeAlert(reading, previousHysteresis);
+            }
+            else
+            {
+                // Keep the last verified reason while recovery is being
+                // confirmed; do not replace it with a misleading generic
+                // message after only one good telemetry frame.
+                alertMessage = previousBed?.AlertMessage;
+            }
         }
 
         var bed = bedStateStore.Upsert(reading.BedId, state =>

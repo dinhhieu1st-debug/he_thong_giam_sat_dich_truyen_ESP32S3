@@ -90,9 +90,11 @@ void vitals_ai_step(int16_t heart_rate,int16_t spo2,bool valid,vitals_ai_result_
   r->models_ready=true;r->hard_limit=false;
   if(!valid){r->level=0;r->history_ready=false;r->ai_anomaly=false;return;}
   float hr=heart_rate,oxygen=spo2;
-  if(baseline_count<BASELINE_SAMPLES&&hr>=51&&hr<=100&&oxygen>=95){baseline_values[baseline_count++]=hr;r->hr_baseline=median20(baseline_values,baseline_count);r->spo2_baseline=oxygen;}
-  else if(baseline_count>=BASELINE_SAMPLES&&hr>=55&&hr<=100&&oxygen>=96){r->hr_baseline=.995f*r->hr_baseline+.005f*hr;r->spo2_baseline=.995f*r->spo2_baseline+.005f*oxygen;}
-  if(recalibrating&&hr>=51&&hr<=100&&oxygen>=95){candidate[candidate_count++]=hr;if(candidate_count==BASELINE_SAMPLES){memcpy(baseline_values,candidate,sizeof(candidate));baseline_count=BASELINE_SAMPLES;r->hr_baseline=median20(candidate,BASELINE_SAMPLES);r->spo2_baseline=oxygen;recalibrating=false;recalibration_done=true;}}
+  // Accept the complete non-alarm HR band. The former <=100 limit made a
+  // stable 101..120 bpm patient stop baseline learning forever.
+  if(baseline_count<BASELINE_SAMPLES&&hr>=51&&hr<=120&&oxygen>=95){baseline_values[baseline_count++]=hr;r->hr_baseline=median20(baseline_values,baseline_count);r->spo2_baseline=oxygen;}
+  else if(baseline_count>=BASELINE_SAMPLES&&hr>=55&&hr<=120&&oxygen>=96){r->hr_baseline=.995f*r->hr_baseline+.005f*hr;r->spo2_baseline=.995f*r->spo2_baseline+.005f*oxygen;}
+  if(recalibrating&&hr>=51&&hr<=120&&oxygen>=95){candidate[candidate_count++]=hr;if(candidate_count==BASELINE_SAMPLES){memcpy(baseline_values,candidate,sizeof(candidate));baseline_count=BASELINE_SAMPLES;r->hr_baseline=median20(candidate,BASELINE_SAMPLES);r->spo2_baseline=oxygen;recalibrating=false;recalibration_done=true;}}
   r->baseline_samples=baseline_count;
   hr_window[window_head]=hr;spo2_window[window_head]=oxygen;window_head=(uint8_t)((window_head+1U)%WINDOW);if(window_count<WINDOW)window_count++;
   r->history_samples=window_count;r->history_ready=window_count==WINDOW;
