@@ -2,6 +2,7 @@
 #include "config.h"
 #include "system_state.h"
 #include "drop_sensor.h"
+#include "sensor_manager.h"
 #include "vitals_ai_port.h"
 
 namespace {

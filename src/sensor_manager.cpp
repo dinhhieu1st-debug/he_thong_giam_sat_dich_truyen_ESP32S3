@@ -64,8 +64,77 @@ template<size_t N> int16_t median(const int16_t (&v)[N],uint8_t n){
   return n&1?a[n/2]:(int16_t)(((int32_t)a[n/2-1]+a[n/2])/2);
 }
 
-void processVitalsFrame(int h,int o,uint32_t now){
-  lastRawHeart=h;lastRawSpo2=o;
+int16_t trackedBaseHr = 0;
+uint8_t harmonicCount = 0;
+uint32_t lastHarmonicSampleMs = 0;
+
+void resetHarmonicTracking() {
+  trackedBaseHr = 0;
+  harmonicCount = 0;
+  lastHarmonicSampleMs = 0;
+}
+
+int16_t filterHarmonicHeartRate(int16_t rawHr, int16_t rawSpo2) {
+  if (rawHr < 30 || rawHr > 220 || rawSpo2 < 70) {
+    return rawHr;
+  }
+
+  uint32_t nowMs = millis();
+  if (lastHarmonicSampleMs && (nowMs - lastHarmonicSampleMs > 15000)) {
+    resetHarmonicTracking();
+  }
+  lastHarmonicSampleMs = nowMs;
+
+  // Khoi tao nhip co so ban dau
+  if (trackedBaseHr == 0) {
+    if (rawHr >= 108 && rawHr <= 145 && rawSpo2 >= 96) {
+      trackedBaseHr = (int16_t)lroundf(rawHr / 1.5f);
+      Serial.printf("[HR-FILTER] Khoi tao khu song hai 1.5x: doc=%d -> nhip co so=%d\n", rawHr, trackedBaseHr);
+      return trackedBaseHr;
+    }
+    trackedBaseHr = rawHr;
+    return rawHr;
+  }
+
+  // Dai nhip tim sinh ly nguoi nghi ngoi (45 - 100 bpm) tu cap nhat nhip co so
+  if (rawHr >= 45 && rawHr <= 100) {
+    trackedBaseHr = (int16_t)lroundf(0.80f * trackedBaseHr + 0.20f * rawHr);
+    harmonicCount = 0;
+    return rawHr;
+  }
+
+  // Khi nhip doc duoc > 100 bpm, kiem tra co phai bi nhay do dem song hai (dicrotic notch)
+  float ratio = (float)rawHr / (float)trackedBaseHr;
+
+  // Song hai 1.5x (ti le 3:2 tu dinh dicrotic notch, thuong gap dicrotic peak o 1.35x - 1.68x)
+  if (ratio >= 1.35f && ratio <= 1.68f && rawSpo2 >= 95) {
+    if (++harmonicCount <= 8) { // Cho phep toi da 8 khung (~32s) truoc khi cho theo nhip cao that
+      int16_t corrected = (int16_t)lroundf(rawHr / 1.5f);
+      Serial.printf("[HR-FILTER] Khu song hai 1.5x (dicrotic notch): doc=%d, base=%d -> nhip thuc=%d (lan=%u/8)\n",
+                    rawHr, trackedBaseHr, corrected, harmonicCount);
+      return corrected;
+    }
+  }
+  // Song hai 2.0x (dem doi hoan toan, ti le 1.85x - 2.18x)
+  else if (ratio >= 1.85f && ratio <= 2.18f && rawSpo2 >= 95) {
+    if (++harmonicCount <= 8) {
+      int16_t corrected = (int16_t)lroundf(rawHr / 2.0f);
+      Serial.printf("[HR-FILTER] Khu dem doi 2.0x: doc=%d, base=%d -> nhip thuc=%d (lan=%u/8)\n",
+                    rawHr, trackedBaseHr, corrected, harmonicCount);
+      return corrected;
+    }
+  } else {
+    harmonicCount = 0;
+  }
+
+  // Neu nhip tim cao keo dai tren 32 giay hoac khong thuoc ti le song hai, theo nhip thuc te
+  trackedBaseHr = (int16_t)lroundf(0.85f * trackedBaseHr + 0.15f * rawHr);
+  return rawHr;
+}
+
+void processVitalsFrame(int rawH,int o,uint32_t now){
+  lastRawHeart=rawH;lastRawSpo2=o;
+  int h = filterHarmonicHeartRate((int16_t)rawH, (int16_t)o);
   // Do not reject a physiologically dangerous value merely because it is
   // outside the normal band. Two mutually consistent extreme frames are a
   // fast-path alarm; an isolated extreme frame is still rejected as noise.
@@ -134,18 +203,23 @@ void processVitalsFrame(int h,int o,uint32_t now){
       // SpO2 changes slowly in physiology but isolated optical artefacts can
       // jump abruptly. Use the paired-window median, not the newest raw frame.
       state.spo2=frameOxygen;state.lastVitalsGoodMs=now;
-      Serial.printf("[HR] raw_hr=%d raw_spo2=%d median_hr=%d median_spo2=%d mad=%d inliers=%u state=%s -> hr=%d spo2=%d\n",h,o,middleHeart,middleOxygen,mad,inliers,stable?"TRACKING":"PRELIM",state.heartRate,state.spo2);
+      Serial.printf("[HR] doc=%d nhip=%d raw_spo2=%d median_hr=%d median_spo2=%d mad=%d inliers=%u state=%s -> hr=%d spo2=%d\n",rawH,h,o,middleHeart,middleOxygen,mad,inliers,stable?"TRACKING":"PRELIM",state.heartRate,state.spo2);
     }
   }else{
     if(invalidVitalsFrames<255)invalidVitalsFrames++;
-    if(invalidVitalsFrames>=2){stableVitalsCount=stableVitalsHead=0;state.lastVitalsGoodMs=0;state.heartRate=state.spo2=0;}
+    if(invalidVitalsFrames>=3){stableVitalsCount=stableVitalsHead=0;resetHarmonicTracking();state.lastVitalsGoodMs=0;state.heartRate=state.spo2=0;}
   }
 }
 }
 
 SensorManager sensors;
 
+void SensorManager::resetVitals() {
+  resetHarmonicTracking();
+}
+
 void SensorManager::begin() {
+  resetHarmonicTracking();
 #ifdef DRIP_MONITOR_SIMULATION
   maxReady=scaleReady=scaleTared=true;
   dropSensor.beginSimulation();

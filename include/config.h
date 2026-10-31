@@ -58,6 +58,6 @@ constexpr uint32_t DROP_MIN_PULSE_US = 300;
 constexpr uint32_t DROP_MAX_PULSE_US = 100000;
 constexpr uint32_t TELEMETRY_MS = 500;
 constexpr uint32_t WIFI_RETRY_MS = 10000;
-constexpr uint32_t SERVER_RETRY_MS = 5000;
+constexpr uint32_t SERVER_RETRY_MS = 2000;
 }
 

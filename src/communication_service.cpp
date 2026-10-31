@@ -20,7 +20,13 @@ void CommunicationService::publish(){int dpm=lroundf(state.dropsPerMinute),weigh
   // has already timed the bed out. Stopping the failed socket lets update()
   // reconnect on its next pass.
   const size_t expected=j.length();
-  const size_t sent=client.write((const uint8_t*)j.c_str(),expected);
+  size_t sent=0;
+  uint32_t writeStart=millis();
+  while(sent<expected && client.connected() && millis()-writeStart<200){
+    size_t n = client.write((const uint8_t*)j.c_str()+sent, expected-sent);
+    if(n>0) sent += n;
+    else delay(5);
+  }
   if(sent!=expected){
     Serial.printf("[NET] Telemetry send failed (%u/%u); reconnecting\n",
                   (unsigned)sent,(unsigned)expected);
